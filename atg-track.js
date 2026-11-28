@@ -1,0 +1,200 @@
+/* ===== ATG 广告来源采集 + Google Ads 转化（全站共用）=====
+ * 覆盖页面：index.html + 17 个线路页（每页都引用本文件）
+ * 做两件事：
+ *   1) 落地时抓 gclid / utm_source / utm_medium / utm_campaign / document.referrer
+ *      存 localStorage（保留 30 天），下单时由 index.html 一起带给 /order。
+ *   2) 下单成功时触发一次 Google Ads 转化（占位符没填 = 什么都不加载）。
+ * 所有 localStorage 读写都包 try/catch，任何异常都不影响页面正常使用。
+ */
+(function () {
+  'use strict';
+
+  var KEY = 'atg_traffic';
+  var DAYS = 30;
+  var MAXLEN = 200;
+
+  /* ===== Google Ads 转化配置（明天 Maxwell 从 Google Ads 后台拿到后填这两行）=====
+   * AW_ID：形如 AW-123456789
+   * LABEL：转化操作标签，形如 AbCdEfGhIjKlMnOpQrStUv
+   * 两行没填成真实值之前，第 2 部分代码完全不加载（不请求 gtag.js、不发任何网络请求）。
+   */
+  var GOOGLE_ADS_ID = 'AW-XXXXXXXXXX';
+  var GOOGLE_ADS_CONVERSION_LABEL = 'XXXXXXXXXXXXXXXXXXXXX';
+
+  /* ---------- 工具：只留安全字符，限制长度 ---------- */
+  function clean(v) {
+    var s = String(v == null ? '' : v);
+    s = s.replace(/[^A-Za-z0-9\-_.~:\/?&=%+ ]/g, '');
+    if (s.length > MAXLEN) s = s.slice(0, MAXLEN);
+    return s;
+  }
+
+  function readRec() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      if (!o || typeof o !== 'object' || !o.ts) return null;
+      if (Date.now() - Number(o.ts) > DAYS * 86400000) return null; // 超过 30 天作废
+      return o;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function writeRec(o) {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(o));
+    } catch (e) {
+      /* 隐私模式/配额满：静默忽略 */
+    }
+  }
+
+  function param(q, names) {
+    for (var i = 0; i < names.length; i++) {
+      var v = q.get(names[i]);
+      if (v) return v;
+    }
+    return '';
+  }
+
+  /* ---------- 落地即采集 ---------- */
+  var rec = null;
+  try {
+    var q = new URLSearchParams(window.location.search || '');
+    var gclid = param(q, ['gclid', 'gbraid', 'wbraid']);
+    var us = param(q, ['utm_source']);
+    var um = param(q, ['utm_medium']);
+    var uc = param(q, ['utm_campaign']);
+    var ref = document.referrer || '';
+
+    // 站内跳转（线路页 → /#booking）的 referrer 不算来源
+    try {
+      if (ref && ref.indexOf(window.location.hostname) !== -1) ref = '';
+    } catch (e) { /* ignore */ }
+
+    var hasNew = !!(gclid || us || um || uc);
+    var old = readRec();
+
+    if (hasNew) {
+      // 本次落地带广告参数 → 覆盖旧记录（新的归因优先）
+      rec = {
+        ts: Date.now(),
+        gclid: clean(gclid),
+        utm_source: clean(us),
+        utm_medium: clean(um),
+        utm_campaign: clean(uc),
+        referrer: clean(ref),
+        landing: clean(window.location.pathname || '')
+      };
+      writeRec(rec);
+    } else if (old) {
+      rec = old;
+      // 老记录没有 referrer，这次是从外站点进来的 → 补上（不覆盖已有值）
+      if (!rec.referrer && ref) {
+        rec.referrer = clean(ref);
+        writeRec(rec);
+      }
+    } else if (ref) {
+      // 没有任何参数，但来自外站（搜索引擎/其他网站）
+      rec = {
+        ts: Date.now(),
+        gclid: '',
+        utm_source: '',
+        utm_medium: '',
+        utm_campaign: '',
+        referrer: clean(ref),
+        landing: clean(window.location.pathname || '')
+      };
+      writeRec(rec);
+    }
+  } catch (e) {
+    rec = null;
+  }
+
+  /* ---------- 给 index.html 下单用：6 个扁平字段 ---------- */
+  window.ATGTrack = {
+    get: function () {
+      try {
+        return readRec();
+      } catch (e) {
+        return null;
+      }
+    },
+    fields: function () {
+      var r;
+      try {
+        r = readRec();
+      } catch (e) {
+        r = null;
+      }
+      return {
+        gclid: (r && r.gclid) || '',
+        utm_source: (r && r.utm_source) || '',
+        utm_medium: (r && r.utm_medium) || '',
+        utm_campaign: (r && r.utm_campaign) || '',
+        referrer: (r && r.referrer) || '',
+        landing: (r && r.landing) || ''
+      };
+    }
+  };
+
+  /* ---------- Google Ads 转化：下单成功后调用一次 ---------- */
+  var gtagLoaded = false;
+
+  function adsReady() {
+    try {
+      if (!/^AW-\d{6,}$/.test(GOOGLE_ADS_ID)) return false;
+      if (!GOOGLE_ADS_CONVERSION_LABEL) return false;
+      if (GOOGLE_ADS_CONVERSION_LABEL.indexOf('XXXX') !== -1) return false;
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function loadGtag() {
+    if (gtagLoaded) return;
+    gtagLoaded = true;
+    try {
+      var s = document.createElement('script');
+      s.async = true;
+      s.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(GOOGLE_ADS_ID);
+      document.head.appendChild(s);
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = function () { window.dataLayer.push(arguments); };
+      window.gtag('js', new Date());
+      window.gtag('config', GOOGLE_ADS_ID);
+    } catch (e) {
+      /* 加载失败不影响页面 */
+    }
+  }
+
+  window.ATGConversion = {
+    /* orderNumber：W 单号（防重复的 transaction_id）；value：订单总价 AUD */
+    fire: function (orderNumber, value) {
+      try {
+        if (!orderNumber) return false;      // 没单号就不算转化（后端未同步）
+        if (!adsReady()) return false;       // 占位符没填 → 什么都不做
+        var key = 'atg_conv_' + String(orderNumber);
+        try {
+          if (localStorage.getItem(key)) return false; // 同一单只报一次
+          localStorage.setItem(key, String(Date.now()));
+        } catch (e) { /* ignore */ }
+        loadGtag();
+        var v = Number(value);
+        window.gtag('event', 'conversion', {
+          send_to: GOOGLE_ADS_ID + '/' + GOOGLE_ADS_CONVERSION_LABEL,
+          transaction_id: String(orderNumber),
+          value: isNaN(v) ? 0 : v,
+          currency: 'AUD'
+        });
+        return true;
+      } catch (e) {
+        return false;
+      }
+    },
+    /* 仅测试用：返回当前是否已经填好真实 ID */
+    ready: function () { try { return adsReady(); } catch (e) { return false; } }
+  };
+})();
