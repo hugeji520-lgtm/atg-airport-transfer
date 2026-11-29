@@ -443,6 +443,8 @@ body.has-banner .hero{padding-top:7.5rem!important}
 }
 </script><link rel="canonical" href="https://atgairporttransfer.com.au" />
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+<!-- ATG 广告来源追踪（全站共用） -->
+<script src="atg-track.js" defer></script>
 </head>
 <body>
 <div id="chinaBanner" class="china-banner">
@@ -704,6 +706,20 @@ function buildBooking(){
 }
 const WORKER_URL = 'https://atg-booking.hugeji520.workers.dev';
 
+// ===== 广告来源（gclid / utm / referrer）：由 atg-track.js 采集，下单随表单一起带给 Worker =====
+function trafficFields(){
+  try { return (window.ATGTrack && window.ATGTrack.fields) ? window.ATGTrack.fields() : {}; }
+  catch(e){ return {}; }
+}
+
+// ===== Google Ads 转化：下单成功（/order 返回 ok）时触发一次，占位符没填就不加载 =====
+function fireConversion(orderNumber, value){
+  try {
+    if(window.ATGConversion && window.ATGConversion.fire) window.ATGConversion.fire(orderNumber, value);
+  } catch(e){}
+}
+
+
 function submitMsg(zh, kind, errCode){
   const el = document.getElementById('submitMsg');
   let html, color, bg;
@@ -763,10 +779,12 @@ async function submitDirect(){
       lang: zh ? 'zh' : 'en',
       turnstile: token,
     };
+    Object.assign(payload, trafficFields());
     const res = await fetch(WORKER_URL, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
     const j = await res.json();
     if(j && j.ok){
       submitMsg(zh, 'success');
+      fireConversion(j.order_number, (j.price && j.price.total) || null);
       btn.innerHTML = zh ? '✅ 已提交' : '✅ Submitted';
       btn.style.opacity = '.8';
       btn.style.cursor = 'default';
@@ -1016,10 +1034,12 @@ async function submitWithVehicle(){
       lang: zh ? 'zh' : 'en',
       turnstile: token,
     };
+    Object.assign(payload, trafficFields());
     const res = await fetch(WORKER_URL, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
     const j = await res.json();
     if(j && j.ok){
       submitVehicleSuccess(zh, zh ? selectedVehicle.name_zh : selectedVehicle.name_en, selectedVehicle.total, selectedVehicle.deposit, isAutoConfirmEligible());
+      fireConversion(j.order_number, (j.price && j.price.total) || selectedVehicle.total);
       btn.innerHTML = zh ? '✅ 已提交' : '✅ Submitted';
       btn.style.opacity = '.8'; btn.style.cursor = 'default';
     } else {
