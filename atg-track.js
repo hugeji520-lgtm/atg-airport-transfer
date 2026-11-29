@@ -13,13 +13,13 @@
   var DAYS = 30;
   var MAXLEN = 200;
 
-  /* ===== Google Ads 转化配置（明天 Maxwell 从 Google Ads 后台拿到后填这两行）=====
-   * AW_ID：形如 AW-123456789
-   * LABEL：转化操作标签，形如 AbCdEfGhIjKlMnOpQrStUv
+  /* ===== Google Ads 转化配置 =====
+   * AW_ID：Google Ads 转化 ID（账号 976-584-5664，转化动作「Website Booking」）
+   * LABEL：转化操作标签
    * 两行没填成真实值之前，第 2 部分代码完全不加载（不请求 gtag.js、不发任何网络请求）。
    */
-  var GOOGLE_ADS_ID = 'AW-XXXXXXXXXX';
-  var GOOGLE_ADS_CONVERSION_LABEL = 'XXXXXXXXXXXXXXXXXXXXX';
+  var GOOGLE_ADS_ID = 'AW-18602323761';
+  var GOOGLE_ADS_CONVERSION_LABEL = 'YbC7CKq928EdELHeo6ZF';
 
   /* ---------- 工具：只留安全字符，限制长度 ---------- */
   function clean(v) {
@@ -141,6 +141,7 @@
 
   /* ---------- Google Ads 转化：下单成功后调用一次 ---------- */
   var gtagLoaded = false;
+  var convFired = {};   // 同一次页面加载内的防重（localStorage 不可用时兜底）
 
   function adsReady() {
     try {
@@ -177,10 +178,12 @@
         if (!orderNumber) return false;      // 没单号就不算转化（后端未同步）
         if (!adsReady()) return false;       // 占位符没填 → 什么都不做
         var key = 'atg_conv_' + String(orderNumber);
+        if (convFired[key]) return false;            // 同页面内已报过
+        convFired[key] = true;
         try {
-          if (localStorage.getItem(key)) return false; // 同一单只报一次
+          if (localStorage.getItem(key)) return false; // 同一单只报一次（跨页面/刷新）
           localStorage.setItem(key, String(Date.now()));
-        } catch (e) { /* ignore */ }
+        } catch (e) { /* 隐私模式：靠 convFired 兜底 */ }
         loadGtag();
         var v = Number(value);
         window.gtag('event', 'conversion', {
@@ -197,4 +200,9 @@
     /* 仅测试用：返回当前是否已经填好真实 ID */
     ready: function () { try { return adsReady(); } catch (e) { return false; } }
   };
+
+  /* ---------- 页面加载即加载 gtag.js 并 config（全站每页都要有） ---------- */
+  try {
+    if (adsReady()) loadGtag();
+  } catch (e) { /* 不影响页面 */ }
 })();
