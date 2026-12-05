@@ -755,6 +755,15 @@ function submitMsg(zh, kind, errCode){
   el.scrollIntoView({behavior:'smooth', block:'nearest'});
 }
 
+function lockBookingForm(){
+  const f = document.getElementById('bookingForm');
+  if(!f) return;
+  f.querySelectorAll('input, select, textarea, button').forEach(function(el){
+    el.disabled = true;
+  });
+  try { sessionStorage.setItem('atg_submitted', '1'); } catch(e) {}
+}
+
 async function submitDirect(){
   const b = buildBooking(); if(!b) return;
   const btn = document.getElementById('btnDirect');
@@ -788,6 +797,7 @@ async function submitDirect(){
       btn.innerHTML = zh ? '✅ 已提交' : '✅ Submitted';
       btn.style.opacity = '.8';
       btn.style.cursor = 'default';
+      lockBookingForm();
     } else {
       const err = (j && j.error) ? j.error : '';
       submitMsg(zh, 'fail', err);
@@ -1042,6 +1052,7 @@ async function submitWithVehicle(){
       fireConversion(j.order_number, (j.price && j.price.total) || selectedVehicle.total);
       btn.innerHTML = zh ? '✅ 已提交' : '✅ Submitted';
       btn.style.opacity = '.8'; btn.style.cursor = 'default';
+      lockBookingForm();
     } else {
       const err = (j && j.error) ? j.error : '';
       submitMsg(zh, 'fail', err);
