@@ -20,6 +20,9 @@
    */
   var GOOGLE_ADS_ID = 'AW-18602323761';
   var GOOGLE_ADS_CONVERSION_LABEL = 'YbC7CKq928EdELHeo6ZF';
+  /* 点击转化动作（Google Ads 后台建的两个转化动作） */
+  var GOOGLE_ADS_WHATSAPP_LABEL = 'CVhcCLy25MYdELHeo6ZF';   // 「WhatsApp Click」
+  var GOOGLE_ADS_PHONE_LABEL = 'V55DCL-25MYdELHeo6ZF';      // 「Phone Click」
 
   /* ---------- 工具：只留安全字符，限制长度 ---------- */
   function clean(v) {
@@ -158,12 +161,15 @@
     if (gtagLoaded) return;
     gtagLoaded = true;
     try {
+      window.dataLayer = window.dataLayer || [];
+      // 标准内联 gtag 代码已在 <head> 加载（每页都放），这里不再重复加载，
+      // 避免 gtag.js 被下载两次 / window.gtag 被队列函数覆盖。
+      if (typeof window.gtag === 'function') return;
+      window.gtag = function () { window.dataLayer.push(arguments); };
       var s = document.createElement('script');
       s.async = true;
       s.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(GOOGLE_ADS_ID);
       document.head.appendChild(s);
-      window.dataLayer = window.dataLayer || [];
-      window.gtag = function () { window.dataLayer.push(arguments); };
       window.gtag('js', new Date());
       window.gtag('config', GOOGLE_ADS_ID);
     } catch (e) {
@@ -205,4 +211,53 @@
   try {
     if (adsReady()) loadGtag();
   } catch (e) { /* 不影响页面 */ }
+
+  /* ---------- WhatsApp / 电话 点击转化（document 事件委托）----------
+   * 覆盖全站所有页面、包括以后新增的按钮。点 WhatsApp 链接 / 电话链接时各报一次对应转化；
+   * 不 gating gclid（有没有都报，是否算广告点击由 Google 判断）；
+   * 不 preventDefault，WhatsApp 打开 / 电话拨号照常进行。
+   */
+  function clickHref(target) {
+    var el = target;
+    while (el && el !== document) {
+      if (el.nodeType === 1 && el.tagName && el.tagName.toLowerCase() === 'a') {
+        var h = el.getAttribute('href');
+        if (h) return h;
+      }
+      el = el.parentNode;
+    }
+    return null;
+  }
+
+  function isWhatsAppHref(href) {
+    var h = String(href).toLowerCase();
+    return h.indexOf('wa.me') !== -1 ||
+           h.indexOf('api.whatsapp.com') !== -1 ||
+           h.indexOf('whatsapp:') !== -1;
+  }
+
+  function isTelHref(href) {
+    return /^tel:/i.test(String(href));
+  }
+
+  function fireClickConversion(label) {
+    if (!adsReady()) return;
+    loadGtag();
+    try {
+      window.gtag('event', 'conversion', { send_to: GOOGLE_ADS_ID + '/' + label });
+    } catch (e) { /* 上报失败不影响点击跳转 */ }
+  }
+
+  document.addEventListener('click', function (e) {
+    try {
+      var href = clickHref(e.target);
+      if (!href) return;
+      if (isWhatsAppHref(href)) {
+        fireClickConversion(GOOGLE_ADS_WHATSAPP_LABEL);
+      } else if (isTelHref(href)) {
+        fireClickConversion(GOOGLE_ADS_PHONE_LABEL);
+      }
+      /* 不阻止默认行为：WhatsApp 打开 / 电话拨号照常 */
+    } catch (e) { /* 任何异常都不影响页面 */ }
+  }, false);
 })();
