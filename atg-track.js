@@ -244,7 +244,12 @@
     if (!adsReady()) return;
     loadGtag();
     try {
-      window.gtag('event', 'conversion', { send_to: GOOGLE_ADS_ID + '/' + label });
+      // 点击类转化按 Google Ads 建议带一个固定价值 1.0（动作本身若不计价值，Google 会忽略）
+      window.gtag('event', 'conversion', {
+        send_to: GOOGLE_ADS_ID + '/' + label,
+        value: 1.0,
+        currency: 'AUD'
+      });
     } catch (e) { /* 上报失败不影响点击跳转 */ }
   }
 
