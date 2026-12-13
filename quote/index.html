@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- 旧网址 /quote 已被移除（Search Console 报 404，11-17 从旧首页链接发现）：跳回首页预订表单。
+     JS 跳转把 gclid/utm 等参数放在 # 之前一起带走；无 JS 时退回 meta refresh（参数会丢，仅作后备） -->
+<noscript><meta http-equiv="refresh" content="0; url=https://atgairporttransfer.com.au/#booking"></noscript>
+<link rel="canonical" href="https://atgairporttransfer.com.au/">
+<title>Book an Airport Transfer | ATG Airport Transfer</title>
+<script>
+(function () {
+  var target = 'https://atgairporttransfer.com.au/';
+  try { target += location.search; } catch (e) { /* 拿不到参数就跳裸地址 */ }
+  location.replace(target + '#booking');
+})();
+</script>
+</head>
+<body>
+<p>Redirecting to <a href="https://atgairporttransfer.com.au/#booking">our booking form</a>…</p>
+</body>
+</html>
