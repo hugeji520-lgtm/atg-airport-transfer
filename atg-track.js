@@ -1,16 +1,19 @@
 /* ===== ATG 广告来源采集 + Google Ads 转化（全站共用）=====
  * 覆盖页面：index.html + 17 个线路页（每页都引用本文件）
- * 做两件事：
- *   1) 落地时抓 gclid / utm_source / utm_medium / utm_campaign / document.referrer
- *      存 localStorage（保留 30 天），下单时由 index.html 一起带给 /order。
- *   2) 下单成功时触发一次 Google Ads 转化（占位符没填 = 什么都不加载）。
+ * 做四件事：
+ *   1) 落地时抓 gclid / gbraid / wbraid（分开存 + 类型）/ utm_* / document.referrer
+ *      存 localStorage（保留 90 天，Google 离线转化收 90 天内的点击），下单时带给 /order。
+ *   2) 广告访客生成 5 位参考码，登记「码→点击编号」到后端 /wa-ref；
+ *      登记成功后 WhatsApp 开场白带 (Ref XXXXX)，客人发来后能换回点击编号。
+ *      —— 登记没成功（接口未上线/失败）就不带码，绝不会出现「带码但码丢了」。
+ *   3) 下单成功时触发一次 Google Ads 转化（占位符没填 = 什么都不加载）。
  * 所有 localStorage 读写都包 try/catch，任何异常都不影响页面正常使用。
  */
 (function () {
   'use strict';
 
   var KEY = 'atg_traffic';
-  var DAYS = 30;
+  var DAYS = 90;
   var MAXLEN = 200;
 
   /* ===== Google Ads 转化配置 =====
@@ -65,7 +68,10 @@
   var rec = null;
   try {
     var q = new URLSearchParams(window.location.search || '');
-    var gclid = param(q, ['gclid', 'gbraid', 'wbraid']);
+    var gclid = param(q, ['gclid']);
+    var gbraid = param(q, ['gbraid']);
+    var wbraid = param(q, ['wbraid']);
+    var cidType = gclid ? 'gclid' : (gbraid ? 'gbraid' : (wbraid ? 'wbraid' : ''));
     var us = param(q, ['utm_source']);
     var um = param(q, ['utm_medium']);
     var uc = param(q, ['utm_campaign']);
@@ -76,19 +82,24 @@
       if (ref && ref.indexOf(window.location.hostname) !== -1) ref = '';
     } catch (e) { /* ignore */ }
 
-    var hasNew = !!(gclid || us || um || uc);
+    var hasNew = !!(gclid || gbraid || wbraid || us || um || uc);
     var old = readRec();
 
     if (hasNew) {
-      // 本次落地带广告参数 → 覆盖旧记录（新的归因优先）
+      // 本次落地带广告参数 → 覆盖旧记录（新的归因优先）；参考码要重新生成+登记
       rec = {
         ts: Date.now(),
         gclid: clean(gclid),
+        gbraid: clean(gbraid),
+        wbraid: clean(wbraid),
+        click_id_type: cidType,
         utm_source: clean(us),
         utm_medium: clean(um),
         utm_campaign: clean(uc),
         referrer: clean(ref),
-        landing: clean(window.location.pathname || '')
+        landing: clean(window.location.pathname || ''),
+        ref: '',
+        ref_ok: false
       };
       writeRec(rec);
     } else if (old) {
@@ -103,11 +114,16 @@
       rec = {
         ts: Date.now(),
         gclid: '',
+        gbraid: '',
+        wbraid: '',
+        click_id_type: '',
         utm_source: '',
         utm_medium: '',
         utm_campaign: '',
         referrer: clean(ref),
-        landing: clean(window.location.pathname || '')
+        landing: clean(window.location.pathname || ''),
+        ref: '',
+        ref_ok: false
       };
       writeRec(rec);
     }
@@ -115,7 +131,64 @@
     rec = null;
   }
 
-  /* ---------- 给 index.html 下单用：6 个扁平字段 ---------- */
+  /* ---------- 参考码：广告访客的「码 → 点击编号」登记 ----------
+   * 只在登记成功后（后端回 ok）才把 (Ref XXXXX) 放进 WhatsApp 开场白。
+   * 后端接口（Worker /wa-ref）没上线时登记失败 → 开场白保持原样（不带码），不会丢码。
+   */
+  var REF_ENDPOINT = 'https://atg-booking.hugeji520.workers.dev/wa-ref';
+  var REF_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // 去掉 0/O/1/I 这类易混字符
+
+  function genRef() {
+    var s = '';
+    try {
+      if (window.crypto && window.crypto.getRandomValues) {
+        var buf = new Uint8Array(5);
+        window.crypto.getRandomValues(buf);
+        for (var i = 0; i < buf.length; i++) s += REF_CHARS.charAt(buf[i] % REF_CHARS.length);
+        return s;
+      }
+    } catch (e) { /* 退回 Math.random */ }
+    for (var j = 0; j < 5; j++) s += REF_CHARS.charAt(Math.floor(Math.random() * REF_CHARS.length));
+    return s;
+  }
+
+  function registerRef(r) {
+    try {
+      if (!r || !r.click_id_type) return;
+      var cid = r[r.click_id_type] || '';
+      if (!cid || r.ref_ok) return;
+      if (!r.ref) {
+        r.ref = genRef();
+        r.ref_ok = false;
+        writeRec(r);
+      }
+      var payload = {
+        ref: r.ref,
+        click_id: cid,
+        click_id_type: r.click_id_type,
+        ts: r.ts || Date.now(),
+        landing: r.landing || ''
+      };
+      fetch(REF_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        keepalive: true
+      }).then(function (res) { return res.json(); }).then(function (j) {
+        if (!j || j.ok !== true) return;
+        var cur = readRec();
+        if (cur && cur.ref === r.ref) {
+          cur.ref_ok = true;
+          writeRec(cur);
+          applyWaText();   // 登记成功 → 立刻把 (Ref XXXXX) 加进 WhatsApp 开场白
+        }
+      }).catch(function () { /* 失败就不带码，下次页面加载再试 */ });
+    } catch (e) { /* 不影响页面 */ }
+  }
+
+  try { registerRef(rec); } catch (e) { /* 不影响页面 */ }
+
+  /* ---------- 给 index.html 下单用：9 个扁平字段 ---------- */
   window.ATGTrack = {
     get: function () {
       try {
@@ -133,6 +206,8 @@
       }
       return {
         gclid: (r && r.gclid) || '',
+        gbraid: (r && r.gbraid) || '',
+        wbraid: (r && r.wbraid) || '',
         utm_source: (r && r.utm_source) || '',
         utm_medium: (r && r.utm_medium) || '',
         utm_campaign: (r && r.utm_campaign) || '',
@@ -237,8 +312,17 @@
     return 'website';
   }
 
+  function waTextNow() {
+    if (waLandingSource() !== 'google') return WA_TEXT_WEB;
+    try {
+      var r = readRec();
+      if (r && r.ref && r.ref_ok) return WA_TEXT_ADS + ' (Ref ' + r.ref + ')';
+    } catch (e) { /* ignore */ }
+    return WA_TEXT_ADS;
+  }
+
   function waHrefWithText(href) {
-    var text = (waLandingSource() === 'google') ? WA_TEXT_ADS : WA_TEXT_WEB;
+    var text = waTextNow();
     var s = String(href).split('#')[0];
     s = s.replace(/([?&])text=[^&]*/g, '');     // 去掉已有 text，避免重复
     if (/[?&]$/.test(s)) s = s.slice(0, -1);
