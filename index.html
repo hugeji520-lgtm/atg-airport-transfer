@@ -667,6 +667,47 @@ function addrDetailed(a){
   return !pureSuburb(part);
 }
 
+// ===== 机场侧地址 + 过去日期（与后端 order_check.py 一致）=====
+const AIRPORT_SIDE_RE = /airport|tullamarine|avalon|terminal|arrivals|departures|\bt[1-4]\b|\bmel\b/i;
+const STREET_RE = /\b(highway|esplanade|crescent|boulevard|gardens|heights|terrace|circuit|arcade|avenue|street|parade|court|place|drive|green|close|grove|mews|quay|road|walk|view|mall|rise|loop|track|row|way|tce|pde|hwy|fwy|cres|gdns|espl|grn|hts|mws|sq|cct|st|rd|ave|dr|ct|pl|ln|cl|bvd|gr)\b/i;
+
+function streetPart(a, dir){
+  const segs = String(a||'').replace(/→|->|—|–/g,'|').split('|')
+    .map(x=>x.trim().replace(/^[,\s]+|[,\s]+$/g,'')).filter(Boolean);
+  if(!segs.length) return '';
+  if(segs.length === 1) return segs[0];
+  const air = s=>/airport|tullamarine|avalon|\bmel\b/i.test(s);
+  if(dir === 'Airport Pickup'){
+    for(let i=segs.length-1;i>=0;i--){ if(!air(segs[i])) return segs[i]; }
+    return segs[segs.length-1];
+  }
+  for(let i=0;i<segs.length;i++){ if(!air(segs[i])) return segs[i]; }
+  return segs[0];
+}
+
+function isAirportSide(a, dir){
+  const part = streetPart(a, dir);
+  if(!part) return false;
+  if(!AIRPORT_SIDE_RE.test(part)) return false;
+  const rest = String(part).replace(AIRPORT_SIDE_RE,' ').replace(/\s+/g,' ').trim().replace(/^[ ,;-]+|[ ,;-]+$/g,'');
+  if(!rest) return true;
+  if(STREET_RE.test(rest)) return false;
+  return !SUBURBS.has(normAddr(rest));
+}
+
+function melbourneToday(){
+  const parts = new Intl.DateTimeFormat('en-CA',{timeZone:'Australia/Melbourne',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+  const g = t => (parts.find(p=>p.type===t) || {}).value;
+  return g('year') + '-' + g('month') + '-' + g('day');
+}
+
+function dateIsPast(dt){
+  if(!dt) return false;
+  const d = String(dt).slice(0,10);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+  return d < melbourneToday();
+}
+
 function checkPhone(raw){
   const s = raw.replace(/[\s\-()]/g, '');
   const d = s.replace(/\D/g, '');
@@ -697,8 +738,10 @@ function buildBooking(){
   else if(!checkPhone(p)){ showFieldError('w_phone', zh ? '请检查电话号码' : 'Please check the phone number'); ok = false; }
   if(!a){ showFieldError('w_address', zh ? '请填写地址' : 'Please fill in address'); ok = false; }
   else if(!addrDetailed(a)){ showFieldError('w_address', zh ? '请填写详细地址：门牌号 + 街道 + 区（不能只写区名）' : 'Please enter the full address: street number, street name and suburb'); ok = false; }
+  else if(isAirportSide(a, dir)){ showFieldError('w_address', zh ? '请填写您的家庭/酒店地址，不是机场' : 'Please enter your home/hotel address, not the airport'); ok = false; }
   if(!tmHour || !tmMin){ showFieldError('w_time_hour', zh ? '请选择时间' : 'Please select time'); ok = false; }
   if(!day || !month || !year){ showFieldError('w_day', zh ? '请选择日期' : 'Please select date'); ok = false; }
+  else if(dateIsPast(year + '-' + month.padStart(2,'0') + '-' + day.padStart(2,'0'))){ showFieldError('w_day', zh ? '日期不能是过去' : 'Please choose a date in the future'); ok = false; }
   if(dir === 'Airport Pickup' && !fl.trim()){ showFieldError('w_flight', zh ? '接机请填写航班号' : 'Please enter your flight number for airport pickups'); ok = false; }
   if(children > 0){
     let allOk = true;
@@ -744,6 +787,10 @@ function submitMsg(zh, kind, errCode){
       'turnstile': ['人机验证已过期，请刷新页面后重试', 'Verification expired, please refresh the page and try again'],
       'phone':     ['手机号格式不对，请检查后重试', 'Invalid phone number, please check and try again'],
       'missing':   ['请填写所有必填项', 'Please fill in all required fields'],
+      'address':   ['请填写详细地址（门牌号 + 街道 + 区）', 'Please enter the full address (street number, street name and suburb)'],
+      'airport':   ['请填写您的家庭/酒店地址，不是机场', 'Please enter your home/hotel address, not the airport'],
+      'date':      ['日期不能是过去，请重新选择', 'Please choose a date in the future'],
+      'flight':    ['接机请填写航班号', 'Please enter your flight number for airport pickups'],
       'json':      ['提交数据格式错误，请重试', 'Invalid submission data, please try again'],
       'origin':    ['请求来源错误，请刷新页面重试', 'Request origin error, please refresh the page'],
       'method':    ['请求方式错误，请刷新页面重试', 'Request method error, please refresh the page'],
@@ -829,7 +876,9 @@ async function quotePrice(){
   const children = parseInt(document.getElementById('w_children').value) || 0;
   if(!a){ showFieldError('w_address', zh ? '请填写地址' : 'Please fill in address'); scrollTo('w_address'); return; }
   if(!addrDetailed(a)){ showFieldError('w_address', zh ? '请填写详细地址：门牌号 + 街道 + 区（不能只写区名）' : 'Please enter the full address: street number, street name and suburb'); scrollTo('w_address'); return; }
+  if(isAirportSide(a, dir)){ showFieldError('w_address', zh ? '请填写您的家庭/酒店地址，不是机场' : 'Please enter your home/hotel address, not the airport'); scrollTo('w_address'); return; }
   if(!day || !month || !year){ showFieldError('w_day', zh ? '请选择日期' : 'Please select date'); scrollTo('w_day'); return; }
+  if(dateIsPast(year + '-' + month.padStart(2,'0') + '-' + day.padStart(2,'0'))){ showFieldError('w_day', zh ? '日期不能是过去' : 'Please choose a date in the future'); scrollTo('w_day'); return; }
   if(!tmHour || !tmMin){ showFieldError('w_time_hour', zh ? '请选择时间' : 'Please select time'); scrollTo('w_time_hour'); return; }
   if(adults + children < 1){ showFieldError('w_adults', zh ? '请填写人数' : 'Please fill in passengers'); scrollTo('w_adults'); return; }
   clearFieldErrors();
@@ -854,6 +903,8 @@ async function quotePrice(){
 }
 
 let selectedVehicle = null;
+let lastQuoteSig = '';
+let autoQuoteTimer = null;
 
 function hideBtnDirect(){
   const b = document.getElementById('btnDirect');
@@ -879,6 +930,7 @@ function resetBtnDirect(){
 }
 function invalidateQuote(){
   selectedVehicle = null;
+  lastQuoteSig = '';
   const box = document.getElementById('quoteBox');
   if(box){ box.style.display = 'none'; box.innerHTML = ''; }
   resetBtnDirect();
@@ -906,15 +958,26 @@ function renderQuote(j, zh){
     html += '</div>';
     box.innerHTML = html;
   } else {
-    showBtnDirectManual();
     let reasonMsg;
+    let hardBlock = false;
     if(j.reason === 'missing_address'){
+      hardBlock = true;
       reasonMsg = zh ? '请先填写接送地址。' : 'Please fill in the pickup/drop-off address first.';
+    } else if(j.reason === 'date_past'){
+      hardBlock = true;
+      showFieldError('w_day', zh ? '日期不能是过去' : 'Please choose a date in the future');
+      reasonMsg = zh ? '日期不能是过去，请重新选择。' : 'Please choose a date in the future.';
+    } else if(j.reason === 'airport_address'){
+      hardBlock = true;
+      showFieldError('w_address', zh ? '请填写您的家庭/酒店地址，不是机场' : 'Please enter your home/hotel address, not the airport');
+      reasonMsg = zh ? '请填写您的家庭/酒店地址，不是机场。' : 'Please enter your home/hotel address, not the airport.';
     } else if(j.reason === 'suburb_not_found'){
+      showFieldError('w_address', zh ? '地址里没识别出区名，请确认' : 'We couldn\'t recognise a suburb in your address');
       reasonMsg = zh ? '地址里没识别出 suburb/区域名，请确认（如 Box Hill、CBD、Glen Waverley）；若该区域不在墨尔本接送范围，请提交预订，Max 会人工报价。' : 'We couldn\'t recognise a suburb in your address — please confirm the suburb (e.g. Box Hill, CBD, Glen Waverley). If your area is outside our service zone, please submit your booking and Max will quote you manually.';
     } else {
       reasonMsg = zh ? '这个行程我们需要人工确认价格，请直接点下方「提交预订，等待人工报价」，Max 会尽快联系您报价。' : 'We need to confirm this trip manually. Please submit your booking below and Max will contact you with a price.';
     }
+    if(hardBlock){ resetBtnDirect(); } else { showBtnDirectManual(); }
     box.innerHTML = '<div style="background:rgba(255,193,102,.12);border:1px solid rgba(255,193,102,.35);border-radius:10px;padding:1rem;text-align:center;color:#ffd27a">' + reasonMsg + '</div>';
   }
 }
@@ -927,17 +990,53 @@ function selectVehicle(el){
 }
 
 // 报价字段变化 → 报价失效，需重新查价（避免用旧价格下单）
+// 同时：字段齐了且合法就自动查价（实时报价）
+function quoteFieldsReady(){
+  const a = document.getElementById('w_address').value.trim();
+  const dir = document.getElementById('w_dir').value;
+  if(!a || !addrDetailed(a)) return false;
+  if(isAirportSide(a, dir)) return false;
+  const day = pickDay().value, month = pickMonth().value, year = pickYear().value;
+  const tmHour = document.getElementById('w_time_hour').value, tmMin = document.getElementById('w_time_min').value;
+  if(!day || !month || !year || !tmHour || !tmMin) return false;
+  if(dateIsPast(year + '-' + month.padStart(2,'0') + '-' + day.padStart(2,'0'))) return false;
+  const adults = parseInt(document.getElementById('w_adults').value) || 0;
+  const children = parseInt(document.getElementById('w_children').value) || 0;
+  if(adults + children < 1) return false;
+  return true;
+}
+function quoteSignature(){
+  const day = pickDay().value, month = pickMonth().value, year = pickYear().value;
+  const tmHour = document.getElementById('w_time_hour').value, tmMin = document.getElementById('w_time_min').value;
+  const a = document.getElementById('w_address').value.trim();
+  const dir = document.getElementById('w_dir').value;
+  const adults = parseInt(document.getElementById('w_adults').value) || 0;
+  const children = parseInt(document.getElementById('w_children').value) || 0;
+  return [a, dir, year, month, day, tmHour, tmMin, adults, children,
+          document.getElementById('w_lug').value, collectChildAges()].join('|');
+}
+function maybeAutoQuote(){
+  if(!quoteFieldsReady()) return;
+  const sig = quoteSignature();
+  if(sig === lastQuoteSig) return;
+  lastQuoteSig = sig;
+  clearTimeout(autoQuoteTimer);
+  autoQuoteTimer = setTimeout(function(){ quotePrice(); }, 800);
+}
+
 (function(){
   const quoteIds = ['w_dir','w_day','w_day_zh','w_month','w_month_zh','w_year','w_year_zh',
                      'w_time_hour','w_time_min','w_address','w_adults','w_children','w_lug','w_notes'];
   document.addEventListener('change', function(e){
     if(quoteIds.indexOf(e.target.id) !== -1 || (e.target.className || '').indexOf('child-age') !== -1){
       invalidateQuote();
+      maybeAutoQuote();
     }
   });
   document.addEventListener('input', function(e){
     if(e.target.id === 'w_address' || e.target.id === 'w_notes'){
       invalidateQuote();
+      maybeAutoQuote();
     }
   });
 })();
