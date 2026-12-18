@@ -212,6 +212,76 @@
     if (adsReady()) loadGtag();
   } catch (e) { /* 不影响页面 */ }
 
+  /* ---------- WhatsApp 来源开场白（wa.me / api.whatsapp.com 的 text 参数）----------
+   * 默认：「Hi, I found you on your website」（HTML 里已写好，无 JS 也生效）
+   * 进站 URL 带 gclid / gbraid / wbraid 或 utm_source=google（谷歌广告点进来）→
+   *       改「Hi, I found you on Google」；来源存 sessionStorage，同标签页翻别的页面保持。
+   * 只改 text 参数，号码 / 其他参数不动。
+   */
+  var WA_SRC_KEY = 'atg_wa_src';
+  var WA_TEXT_WEB = 'Hi, I found you on your website';
+  var WA_TEXT_ADS = 'Hi, I found you on Google';
+
+  function waLandingSource() {
+    try {
+      var q = new URLSearchParams(window.location.search || '');
+      var g = param(q, ['gclid', 'gbraid', 'wbraid']);
+      var us = (param(q, ['utm_source']) || '').toLowerCase();
+      if (g || us === 'google') {
+        sessionStorage.setItem(WA_SRC_KEY, 'google');
+        return 'google';
+      }
+      if (sessionStorage.getItem(WA_SRC_KEY) === 'google') return 'google';
+    } catch (e) { /* 隐私模式等异常 → 用默认开场白 */ }
+    return 'website';
+  }
+
+  function waHrefWithText(href) {
+    var text = (waLandingSource() === 'google') ? WA_TEXT_ADS : WA_TEXT_WEB;
+    var s = String(href).split('#')[0];
+    s = s.replace(/([?&])text=[^&]*/g, '');     // 去掉已有 text，避免重复
+    if (/[?&]$/.test(s)) s = s.slice(0, -1);
+    s = s.replace(/^([^?]*)&/, '$1?');
+    return s + (s.indexOf('?') === -1 ? '?' : '&') + 'text=' + encodeURIComponent(text);
+  }
+
+  function applyWaText() {
+    try {
+      var links = document.querySelectorAll('a[href*="api.whatsapp.com"], a[href*="wa.me"]');
+      for (var i = 0; i < links.length; i++) {
+        var h = links[i].getAttribute('href');
+        if (!h) continue;
+        var nh = waHrefWithText(h);
+        if (nh !== h) links[i].setAttribute('href', nh);
+      }
+    } catch (e) { /* 不影响页面 */ }
+  }
+
+  try {
+    applyWaText();   // 本文件 defer 加载：DOM 已解析
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', applyWaText, false);
+    }
+    window.addEventListener('load', applyWaText, false);
+  } catch (e) { /* 不影响页面 */ }
+
+  /* 点击兜底（捕获阶段，先改 href 再跳转）：覆盖之后动态插入的 WhatsApp 链接 */
+  document.addEventListener('click', function (e) {
+    try {
+      var el = e.target;
+      while (el && el !== document) {
+        if (el.nodeType === 1 && el.tagName && el.tagName.toLowerCase() === 'a') {
+          var h = el.getAttribute('href') || '';
+          if (h.indexOf('api.whatsapp.com') !== -1 || h.indexOf('wa.me') !== -1) {
+            el.setAttribute('href', waHrefWithText(h));
+          }
+          break;
+        }
+        el = el.parentNode;
+      }
+    } catch (err) { /* 不影响跳转 */ }
+  }, true);
+
   /* ---------- WhatsApp / 电话 点击转化（document 事件委托）----------
    * 覆盖全站所有页面、包括以后新增的按钮。点 WhatsApp 链接 / 电话链接时各报一次对应转化；
    * 不 gating gclid（有没有都报，是否算广告点击由 Google 判断）；
