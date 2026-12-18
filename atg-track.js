@@ -214,20 +214,21 @@
 
   /* ---------- WhatsApp 来源开场白（wa.me / api.whatsapp.com 的 text 参数）----------
    * 默认：「Hi, I found you on your website」（HTML 里已写好，无 JS 也生效）
-   * 进站 URL 带 gclid / gbraid / wbraid 或 utm_source=google（谷歌广告点进来）→
-   *       改「Hi, I found you on Google」；来源存 sessionStorage，同标签页翻别的页面保持。
+   * 广告访客 = 进站 URL 带 gclid / gbraid / wbraid，或 utm_source=google 且 utm_medium=cpc
+   *       → 改「Hi, I found you on Google Ads」；来源存 sessionStorage，同标签页翻别的页面保持。
    * 只改 text 参数，号码 / 其他参数不动。
    */
   var WA_SRC_KEY = 'atg_wa_src';
   var WA_TEXT_WEB = 'Hi, I found you on your website';
-  var WA_TEXT_ADS = 'Hi, I found you on Google';
+  var WA_TEXT_ADS = 'Hi, I found you on Google Ads';
 
   function waLandingSource() {
     try {
       var q = new URLSearchParams(window.location.search || '');
       var g = param(q, ['gclid', 'gbraid', 'wbraid']);
       var us = (param(q, ['utm_source']) || '').toLowerCase();
-      if (g || us === 'google') {
+      var um = (param(q, ['utm_medium']) || '').toLowerCase();
+      if (g || (us === 'google' && um === 'cpc')) {
         sessionStorage.setItem(WA_SRC_KEY, 'google');
         return 'google';
       }
