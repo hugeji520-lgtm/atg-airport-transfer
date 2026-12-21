@@ -152,6 +152,21 @@
     return s;
   }
 
+  var refWaiters = [];        // 登记结束（成功或失败）时要回调的函数
+  var refInFlight = false;    // /wa-ref 请求还在路上
+
+  function refSettled() {
+    refInFlight = false;
+    var ws = refWaiters;
+    refWaiters = [];
+    for (var i = 0; i < ws.length; i++) { try { ws[i](); } catch (e) { /* 不影响页面 */ } }
+  }
+
+  function onRefSettled(cb) {
+    if (!refInFlight) { try { cb(); } catch (e) {} return; }
+    refWaiters.push(cb);
+  }
+
   function registerRef(r) {
     try {
       if (!r || !r.click_id_type) return;
@@ -169,20 +184,25 @@
         ts: r.ts || Date.now(),
         landing: r.landing || ''
       };
+      refInFlight = true;
       fetch(REF_ENDPOINT, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
         keepalive: true
       }).then(function (res) { return res.json(); }).then(function (j) {
-        if (!j || j.ok !== true) return;
-        var cur = readRec();
-        if (cur && cur.ref === r.ref) {
-          cur.ref_ok = true;
-          writeRec(cur);
-          applyWaText();   // 登记成功 → 立刻把 (Ref XXXXX) 加进 WhatsApp 开场白
+        if (j && j.ok === true) {
+          var cur = readRec();
+          if (cur && cur.ref === r.ref) {
+            cur.ref_ok = true;
+            writeRec(cur);
+            applyWaText();   // 登记成功 → 立刻把 (Ref XXXXX) 加进 WhatsApp 开场白
+          }
         }
-      }).catch(function () { /* 失败就不带码，下次页面加载再试 */ });
+        refSettled();
+      }).catch(function () { /* 失败就不带码，下次页面加载再试 */
+        refSettled();
+      });
     } catch (e) { /* 不影响页面 */ }
   }
 
@@ -350,7 +370,22 @@
     window.addEventListener('load', applyWaText, false);
   } catch (e) { /* 不影响页面 */ }
 
-  /* 点击兜底（捕获阶段，先改 href 再跳转）：覆盖之后动态插入的 WhatsApp 链接 */
+  /* 点击兜底（捕获阶段，先改 href 再跳转）：覆盖之后动态插入的 WhatsApp 链接
+   * 2026-12-21 ①：广告访客的 Ref 还在登记中 → 最多等 0.8 秒再跳（等到了就带 Ref，等不到照旧不带）；不卡客人。
+   */
+  var REF_CLICK_WAIT_MS = 800;
+
+  function waNavigate(url) {
+    try {
+      var w = window.open(url, '_blank');
+      if (w) {
+        try { w.opener = null; } catch (e2) { /* ignore */ }
+        return;
+      }
+    } catch (e) { /* 弹窗被拦 → 退回同页跳转 */ }
+    try { window.location.href = url; } catch (e3) { /* ignore */ }
+  }
+
   document.addEventListener('click', function (e) {
     try {
       var el = e.target;
@@ -358,6 +393,24 @@
         if (el.nodeType === 1 && el.tagName && el.tagName.toLowerCase() === 'a') {
           var h = el.getAttribute('href') || '';
           if (h.indexOf('api.whatsapp.com') !== -1 || h.indexOf('wa.me') !== -1) {
+            // Ref 还在登记中：拦一下，最多等 0.8 秒，登记有结果/超时就走
+            if (refInFlight && !el.getAttribute('data-atg-ref-wait')) {
+              el.setAttribute('data-atg-ref-wait', '1');
+              e.preventDefault();
+              var link = el;
+              var jumped = false;
+              var go = function () {
+                if (jumped) return;
+                jumped = true;
+                var cur = link.getAttribute('href') || '';
+                var target = waHrefWithText(cur);
+                try { link.setAttribute('href', target); } catch (e4) { /* ignore */ }
+                waNavigate(target);
+              };
+              onRefSettled(go);
+              setTimeout(go, REF_CLICK_WAIT_MS);
+              break;
+            }
             el.setAttribute('href', waHrefWithText(h));
           }
           break;
@@ -395,6 +448,26 @@
     return /^tel:/i.test(String(href));
   }
 
+  /* 2026-12-21 ②：WhatsApp 点击转化去重 —— 同一浏览器 24 小时内多次点按钮只报一次 */
+  var WA_CLICK_KEY = 'atg_wa_click_ts';
+  var WA_CLICK_WINDOW_MS = 24 * 3600 * 1000;
+  var waClickMem = 0;
+
+  function waClickAlreadySent() {
+    var now = Date.now();
+    try {
+      var last = Number(localStorage.getItem(WA_CLICK_KEY) || 0);
+      if (last && now - last < WA_CLICK_WINDOW_MS) return true;
+    } catch (e) { /* 隐私模式：用内存兜底 */ }
+    return !!(waClickMem && now - waClickMem < WA_CLICK_WINDOW_MS);
+  }
+
+  function markWaClickSent() {
+    var now = Date.now();
+    waClickMem = now;
+    try { localStorage.setItem(WA_CLICK_KEY, String(now)); } catch (e) { /* ignore */ }
+  }
+
   function fireClickConversion(label) {
     if (!adsReady()) return;
     loadGtag();
@@ -413,7 +486,10 @@
       var href = clickHref(e.target);
       if (!href) return;
       if (isWhatsAppHref(href)) {
-        fireClickConversion(GOOGLE_ADS_WHATSAPP_LABEL);
+        if (adsReady() && !waClickAlreadySent()) {
+          markWaClickSent();
+          fireClickConversion(GOOGLE_ADS_WHATSAPP_LABEL);
+        }
       } else if (isTelHref(href)) {
         fireClickConversion(GOOGLE_ADS_PHONE_LABEL);
       }
