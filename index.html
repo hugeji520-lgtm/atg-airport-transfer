@@ -993,6 +993,10 @@ function renderQuote(j, zh){
   if(j.auto_quote && j.options && j.options.length){
     hideBtnDirect();
     let html = '<div style="background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:1rem 1rem .5rem">';
+    if(j.suggested_suburb){
+      html += '<div style="margin-bottom:.7rem;padding:.5rem .8rem;background:rgba(255,193,102,.14);border:1px solid rgba(255,193,102,.4);border-radius:8px;color:#ffd27a;font-size:.88rem;line-height:1.5">' +
+        (zh ? '您是不是指 ' + j.suggested_suburb + '？' : 'Did you mean ' + j.suggested_suburb + '?') + '</div>';
+    }
     html += '<p style="color:var(--gold);font-weight:600;margin-bottom:.6rem">' + (zh ? '请选择车型（含订金）' : 'Select a vehicle (deposit shown)') + '</p>';
     j.options.forEach(o => {
       html += '<div class="vehicle-opt" onclick="selectVehicle(this)" data-vehicle="' + o.vehicle + '" data-total="' + o.total + '" data-deposit="' + o.deposit + '" data-name-en="' + o.name_en + '" data-name-zh="' + o.name_zh + '" style="display:flex;justify-content:space-between;align-items:center;padding:.6rem .8rem;border:1px solid rgba(255,255,255,.12);border-radius:8px;margin-bottom:.4rem;cursor:pointer">' +
