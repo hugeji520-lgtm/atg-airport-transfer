@@ -598,7 +598,7 @@ function showFieldError(id, msg){
     err = document.createElement('div');
     err.id = 'err_' + id;
     err.style.cssText = 'color:#ff6b6b;font-size:.8rem;margin-top:.25rem;';
-    el.parentNode.appendChild(err);
+    (el.closest('.form-group') || el.parentNode).appendChild(err);
   }
   err.textContent = msg;
 }
