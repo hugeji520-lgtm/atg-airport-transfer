@@ -163,6 +163,9 @@ section{padding:5rem 0}
 .booking-form{background:rgba(255,255,255,.08);border-radius:16px;padding:2rem;border:1px solid rgba(255,255,255,.12)}
 .form-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.8rem;margin-bottom:.8rem}
 @media(max-width:500px){.form-row{grid-template-columns:minmax(0,1fr)}}
+/* 日期三下拉框：容器窄时换行，避免 Day/Month/Year 被挤成 Da/Mo/Ye（桌面/手机都适用） */
+.date-pickers{flex-wrap:wrap}
+.date-pickers select{min-width:88px}
 .form-group{margin-bottom:.8rem}
 .form-group label{display:block;margin-bottom:.3rem;font-size:.8rem;color:rgba(255,255,255,.7)}
 .form-group input,.form-group select,.form-group textarea{width:100%;padding:.7rem .9rem;border-radius:8px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:#fff;font-size:.9rem;transition:all .2s}
@@ -641,6 +644,7 @@ function normAddr(s){
     .replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');
 }
 function pureSuburb(part){
+  if(/[\u4e00-\u9fff]/.test(part)) return false;  // 纯中文地址（如「皇冠酒店」）放行
   const n = normAddr(part);
   if(!n) return true;
   if(n.includes('airport')) return false;
@@ -708,21 +712,31 @@ function dateIsPast(dt){
   return d < melbourneToday();
 }
 
+// 电话归一化：全角数字／全角＋／全角横线／全角空格 → 半角，再交给 checkPhone 与 Worker
+function normalizePhone(raw){
+  return String(raw||'')
+    .replace(/[\uFF10-\uFF19]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+    .replace(/\uFF0B/g, '+')
+    .replace(/[\uFF0D\u30FC\u2010\u2011\u2012\u2013\u2014\u2212]/g, '-')
+    .replace(/[\u3000\s]/g, '');
+}
+
+// 返回 'ok' | 'bad'（位数不对/格式错）| 'zero_foreign'（0 开头但非澳洲 10 位）
 function checkPhone(raw){
   const s = raw.replace(/[\s\-()]/g, '');
   const d = s.replace(/\D/g, '');
-  if(d.length < 8 || d.length > 15) return false;
+  if(d.length < 8 || d.length > 15) return 'bad';
   if(/^0/.test(s)){
-    if(/^0[23478]/.test(s)) return d.length === 10;
-    if(/^00/.test(s)) return true;
-    return false;
+    if(/^0[23478]/.test(s)) return d.length === 10 ? 'ok' : 'zero_foreign';
+    if(/^00/.test(s)) return 'ok';
+    return 'zero_foreign';
   }
-  return true;
+  return 'ok';
 }
 
 function buildBooking(){
   const n = document.getElementById('w_name').value.trim();
-  const p = document.getElementById('w_phone').value.trim();
+  const p = normalizePhone(document.getElementById('w_phone').value.trim());
   const a = document.getElementById('w_address').value.trim();
   const day = pickDay().value, month = pickMonth().value, year = pickYear().value;
   const tmHour = document.getElementById('w_time_hour').value, tmMin = document.getElementById('w_time_min').value;
@@ -732,28 +746,50 @@ function buildBooking(){
   const fl = document.getElementById('w_flight').value;
   const adults = parseInt(document.getElementById('w_adults').value) || 0;
   const children = parseInt(document.getElementById('w_children').value) || 0;
-  let ok = true;
-  if(!n){ showFieldError('w_name', zh ? '请填写姓名' : 'Please fill in name'); ok = false; }
-  if(!p){ showFieldError('w_phone', zh ? '请填写手机号' : 'Please fill in phone'); ok = false; }
-  else if(!checkPhone(p)){ showFieldError('w_phone', zh ? '请检查电话号码' : 'Please check the phone number'); ok = false; }
-  if(!a){ showFieldError('w_address', zh ? '请填写地址' : 'Please fill in address'); ok = false; }
-  else if(!addrDetailed(a)){ showFieldError('w_address', zh ? '请填写详细地址：门牌号 + 街道 + 区（不能只写区名）' : 'Please enter the full address: street number, street name and suburb'); ok = false; }
-  else if(isAirportSide(a, dir)){ showFieldError('w_address', zh ? '请填写您的家庭/酒店地址，不是机场' : 'Please enter your home/hotel address, not the airport'); ok = false; }
-  if(!tmHour || !tmMin){ showFieldError('w_time_hour', zh ? '请选择时间' : 'Please select time'); ok = false; }
-  if(!day || !month || !year){ showFieldError('w_day', zh ? '请选择日期' : 'Please select date'); ok = false; }
-  else if(dateIsPast(year + '-' + month.padStart(2,'0') + '-' + day.padStart(2,'0'))){ showFieldError('w_day', zh ? '日期不能是过去' : 'Please choose a date in the future'); ok = false; }
-  if(dir === 'Airport Pickup' && !fl.trim()){ showFieldError('w_flight', zh ? '接机请填写航班号' : 'Please enter your flight number for airport pickups'); ok = false; }
+  const errors = [];
+  function err(field, zhMsg, enMsg){
+    showFieldError(field, zh ? zhMsg : enMsg);
+    errors.push({ field: field, zh: zhMsg, en: enMsg });
+  }
+  if(!n){ err('w_name', '姓名：请填写姓名', 'Name: please fill in your name'); }
+  if(!p){ err('w_phone', '电话号码：请填写手机号', 'Phone number: please fill in your phone number'); }
+  else {
+    const pc = checkPhone(p);
+    if(pc === 'zero_foreign'){ err('w_phone', '电话号码：海外号码请加国家区码，如 +86 / +44', 'Phone number: for overseas numbers please add your country code, e.g. +86 / +44'); }
+    else if(pc === 'bad'){ err('w_phone', '电话号码：请检查号码格式，如 0412 345 678，或加国家区号 +86', 'Phone number: please check the format (e.g. 0412 345 678) or add your country code, e.g. +86'); }
+  }
+  if(!a){ err('w_address', '地址：请填写地址', 'Address: please fill in your address'); }
+  else if(!addrDetailed(a)){ err('w_address', '地址：请写门牌号+街道+区，或酒店英文名', 'Address: please enter street number + street + suburb, or your hotel name in English'); }
+  else if(isAirportSide(a, dir)){ err('w_address', '地址：请填写您的家庭/酒店地址，不是机场', 'Address: please enter your home/hotel address, not the airport'); }
+  if(!tmHour || !tmMin){ err('w_time_hour', '时间：请选择时间', 'Time: please select a time'); }
+  if(!day || !month || !year){ err('w_day', '日期：请选择日期', 'Date: please select a date'); }
+  else if(dateIsPast(year + '-' + month.padStart(2,'0') + '-' + day.padStart(2,'0'))){ err('w_day', '日期：日期不能是过去', 'Date: please choose a date in the future'); }
+  if(dir === 'Airport Pickup' && !fl.trim()){ err('w_flight', '航班号：接机请填写航班号', 'Flight number: please enter your flight number for airport pickups'); }
   if(children > 0){
     let allOk = true;
     document.querySelectorAll('#childAgesList select.child-age').forEach(sel => { if(sel.value === '') allOk = false; });
-    if(!allOk){ showFieldError('childAgesList', zh ? '请为每个儿童选择年龄' : 'Please select an age for each child'); ok = false; }
+    if(!allOk){ err('childAgesList', '儿童年龄：请为每个儿童选择年龄', "Children's ages: please select an age for each child"); }
   }
-  if(!ok) return null;
+  if(errors.length) return { ok: false, errors: errors };
   const dt = year + '-' + month.padStart(2,'0') + '-' + day.padStart(2,'0');
   const tm = tmHour + ':' + tmMin;
   const pass = String(adults + children);
   const lug = document.getElementById('w_lug').value;
-  return { n:n, p:p, a:a, dt:dt, tm:tm, dir:dir, fl:fl, pass:pass, lug:lug };
+  return { ok: true, n:n, p:p, a:a, dt:dt, tm:tm, dir:dir, fl:fl, pass:pass, lug:lug };
+}
+
+function showFormErrors(errors, zh){
+  const el = document.getElementById('submitMsg');
+  let items = '';
+  errors.forEach(function(e){ items += '<li>' + (zh ? e.zh : e.en) + '</li>'; });
+  el.innerHTML = '<div style="margin-bottom:.4rem;font-weight:600">' + (zh ? '请修正以下内容：' : 'Please fix the following:') + '</div><ul style="margin:0;padding-left:1.2rem">' + items + '</ul>';
+  el.style.display = 'block';
+  el.style.background = 'rgba(255,99,99,.16)';
+  el.style.color = '#ffb4b4';
+  if(errors.length){
+    const first = document.getElementById(errors[0].field);
+    if(first) first.scrollIntoView({behavior:'smooth', block:'center'});
+  }
 }
 const WORKER_URL = 'https://atg-booking.hugeji520.workers.dev';
 
@@ -785,12 +821,12 @@ function submitMsg(zh, kind, errCode){
     const m = {
       'rate':      ['提交太频繁，请 1 分钟后再试', 'Too many submissions, please try again in 1 minute'],
       'turnstile': ['人机验证已过期，请刷新页面后重试', 'Verification expired, please refresh the page and try again'],
-      'phone':     ['手机号格式不对，请检查后重试', 'Invalid phone number, please check and try again'],
+      'phone':     ['电话号码：请检查号码格式，如 0412 345 678，或加国家区号 +86', 'Phone number: please check the format (e.g. 0412 345 678) or add your country code, e.g. +86'],
       'missing':   ['请填写所有必填项', 'Please fill in all required fields'],
-      'address':   ['请填写详细地址（门牌号 + 街道 + 区）', 'Please enter the full address (street number, street name and suburb)'],
-      'airport':   ['请填写您的家庭/酒店地址，不是机场', 'Please enter your home/hotel address, not the airport'],
-      'date':      ['日期不能是过去，请重新选择', 'Please choose a date in the future'],
-      'flight':    ['接机请填写航班号', 'Please enter your flight number for airport pickups'],
+      'address':   ['地址：请写门牌号+街道+区，或酒店英文名', 'Address: please enter street number + street + suburb, or your hotel name in English'],
+      'airport':   ['地址：请填写您的家庭/酒店地址，不是机场', 'Address: please enter your home/hotel address, not the airport'],
+      'date':      ['日期：日期不能是过去，请重新选择', 'Date: please choose a date in the future'],
+      'flight':    ['航班号：接机请填写航班号', 'Flight number: please enter your flight number for airport pickups'],
       'json':      ['提交数据格式错误，请重试', 'Invalid submission data, please try again'],
       'origin':    ['请求来源错误，请刷新页面重试', 'Request origin error, please refresh the page'],
       'method':    ['请求方式错误，请刷新页面重试', 'Request method error, please refresh the page'],
@@ -810,6 +846,19 @@ function submitMsg(zh, kind, errCode){
   el.scrollIntoView({behavior:'smooth', block:'nearest'});
 }
 
+// Worker 返回字段级错误时，标红并滚到对应栏位（phone/address/airport/date/flight/missing）
+function markWorkerField(errCode, fieldName){
+  const direct = { phone:'w_phone', address:'w_address', airport:'w_address', date:'w_day', flight:'w_flight' };
+  const missingMap = { name:'w_name', phone:'w_phone', direction:'w_dir', date:'w_day', time:'w_time_hour', address:'w_address', flight:'w_flight' };
+  let id = direct[errCode];
+  if(errCode === 'missing' && missingMap[fieldName]) id = missingMap[fieldName];
+  if(!id) return;
+  const el = document.getElementById(id);
+  if(!el) return;
+  el.style.borderColor = '#ff6b6b';
+  el.scrollIntoView({behavior:'smooth', block:'center'});
+}
+
 function lockBookingForm(){
   const f = document.getElementById('bookingForm');
   if(!f) return;
@@ -820,9 +869,10 @@ function lockBookingForm(){
 }
 
 async function submitDirect(){
-  const b = buildBooking(); if(!b) return;
-  const btn = document.getElementById('btnDirect');
   const zh = document.documentElement.getAttribute('data-lang') === 'zh';
+  const b = buildBooking();
+  if(!b.ok){ showFormErrors(b.errors, zh); return; }
+  const btn = document.getElementById('btnDirect');
   btn.disabled = true; btn.style.opacity = '.55'; btn.style.cursor = 'not-allowed';
 
   const token = (window.turnstile && window.turnstile.getResponse) ? window.turnstile.getResponse() : '';
@@ -856,6 +906,7 @@ async function submitDirect(){
     } else {
       const err = (j && j.error) ? j.error : '';
       submitMsg(zh, 'fail', err);
+      markWorkerField(err, j && j.field);
       btn.disabled = false; btn.style.opacity = ''; btn.style.cursor = '';
       if(window.turnstile) window.turnstile.reset();
     }
@@ -1131,7 +1182,8 @@ function urgentNote(zh){
 
 async function submitWithVehicle(){
   const zh = document.documentElement.getAttribute('data-lang') === 'zh';
-  const b = buildBooking(); if(!b) return;
+  const b = buildBooking();
+  if(!b.ok){ showFormErrors(b.errors, zh); return; }
   if(!selectedVehicle){ submitMsg(zh, 'vehicle'); return; }
   const terms = document.getElementById('termsChk');
   if(!terms || !terms.checked){ submitMsg(zh, 'terms'); return; }
@@ -1163,6 +1215,7 @@ async function submitWithVehicle(){
     } else {
       const err = (j && j.error) ? j.error : '';
       submitMsg(zh, 'fail', err);
+      markWorkerField(err, j && j.field);
       btn.disabled = false; btn.style.opacity = ''; btn.style.cursor = '';
       if(window.turnstile) window.turnstile.reset();
     }
@@ -1620,7 +1673,7 @@ async function submitWithVehicle(){
         <div class="form-row">
           <div class="form-group">
             <label><span class="lang-en">Date *</span><span class="lang-zh">日期 *</span></label>
-            <div style="display:flex;gap:.5rem">
+            <div class="date-pickers" style="display:flex;gap:.5rem">
               <select id="w_day" class="lang-en-only" required style="flex:1;padding:.7rem .9rem;border-radius:8px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:#fff;font-size:.9rem">
                 <option value="">Day</option>
                 <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option>
