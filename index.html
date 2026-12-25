@@ -383,7 +383,7 @@ body.has-banner .hero{padding-top:7.5rem!important}
       "name": "Can you pick up late at night or very early morning?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes, we operate 24/7. An early/late surcharge of $30 applies for pickups during early morning or late night hours."
+        "text": "Yes, we operate 24/7. A $30 early/late surcharge applies — for pickups, flights landing 9:30pm–6am; for drop-offs, pickup time 10pm–6am."
       }
     },
     {
@@ -1444,7 +1444,13 @@ async function submitWithVehicle(){
 
     <div style="max-width:700px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden;border:1px solid var(--border)">
       <div style="display:flex;justify-content:space-between;align-items:center;padding:1rem 1.5rem;border-bottom:1px solid var(--border);background:var(--light)">
-        <span style="font-weight:600;color:var(--navy);font-size:.9rem"><span class="lang-en">🌇 Early / Late Hours</span><span class="lang-zh">🌇 早晚服务</span></span>
+        <span style="font-weight:600;color:var(--navy);font-size:.9rem;text-align:left">
+          <span class="lang-en">🌇 Early / Late Hours</span><span class="lang-zh">🌇 早晚服务</span>
+          <span style="display:block;font-weight:400;color:var(--gray);font-size:.76rem;margin-top:.2rem;line-height:1.4">
+            <span class="lang-en">Pickups: flights landing 9:30pm–6am · Drop-offs: pickup 10pm–6am</span>
+            <span class="lang-zh">接机：航班落地时间晚上 9:30 至早上 6 点 · 送机：上车时间晚上 10 点至早上 6 点</span>
+          </span>
+        </span>
         <span style="font-weight:700;color:var(--navy);font-size:1rem">+$30</span>
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;padding:1rem 1.5rem;border-bottom:1px solid var(--border)">
@@ -1495,8 +1501,8 @@ async function submitWithVehicle(){
 <details class="faq-item">
   <summary><span class="lang-en">Can you pick up late at night or very early morning?</span><span class="lang-zh">深夜或清晨能接机吗？</span></summary>
   <div class="faq-answer">
-    <p class="lang-en">Yes, we operate 24/7. An early/late surcharge of $30 applies for pickups during early morning or late night hours.</p>
-    <p class="lang-zh">可以，我们全天候服务。早晚时段接送加收 $30。</p>
+    <p class="lang-en">Yes, we operate 24/7. A $30 early/late surcharge applies — for pickups, flights landing 9:30pm–6am; for drop-offs, pickup time 10pm–6am.</p>
+    <p class="lang-zh">可以，我们全天候服务。早晚费 $30——接机按航班落地时间晚上 9:30 至早上 6 点；送机按上车时间晚上 10 点至早上 6 点。</p>
   </div>
 </details>
 
