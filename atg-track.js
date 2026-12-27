@@ -71,6 +71,7 @@
     var gclid = param(q, ['gclid']);
     var gbraid = param(q, ['gbraid']);
     var wbraid = param(q, ['wbraid']);
+    var msclkid = param(q, ['msclkid']);   // 必应广告（Microsoft Ads）点击编号，单独存，绝不进 gclid
     var cidType = gclid ? 'gclid' : (gbraid ? 'gbraid' : (wbraid ? 'wbraid' : ''));
     var us = param(q, ['utm_source']);
     var um = param(q, ['utm_medium']);
@@ -82,7 +83,7 @@
       if (ref && ref.indexOf(window.location.hostname) !== -1) ref = '';
     } catch (e) { /* ignore */ }
 
-    var hasNew = !!(gclid || gbraid || wbraid || us || um || uc);
+    var hasNew = !!(gclid || gbraid || wbraid || msclkid || us || um || uc);
     var old = readRec();
 
     if (hasNew) {
@@ -92,6 +93,7 @@
         gclid: clean(gclid),
         gbraid: clean(gbraid),
         wbraid: clean(wbraid),
+        msclkid: clean(msclkid),
         click_id_type: cidType,
         utm_source: clean(us),
         utm_medium: clean(um),
@@ -116,6 +118,7 @@
         gclid: '',
         gbraid: '',
         wbraid: '',
+        msclkid: '',
         click_id_type: '',
         utm_source: '',
         utm_medium: '',
@@ -228,6 +231,7 @@
         gclid: (r && r.gclid) || '',
         gbraid: (r && r.gbraid) || '',
         wbraid: (r && r.wbraid) || '',
+        msclkid: (r && r.msclkid) || '',
         utm_source: (r && r.utm_source) || '',
         utm_medium: (r && r.utm_medium) || '',
         utm_campaign: (r && r.utm_campaign) || '',
@@ -272,11 +276,18 @@
     }
   }
 
+  /* 必应广告访客 → 不报任何 Google Ads 转化（订单转化 + WhatsApp/电话点击转化都不报），
+   * 免得必应来的单被算进谷歌。谷歌访客和无参数访客的行为完全不变。 */
+  function googleConversionAllowed() {
+    try { return waLandingSource() !== 'bing'; } catch (e) { return true; }
+  }
+
   window.ATGConversion = {
     /* orderNumber：W 单号（防重复的 transaction_id）；value：订单总价 AUD */
     fire: function (orderNumber, value) {
       try {
         if (!orderNumber) return false;      // 没单号就不算转化（后端未同步）
+        if (!googleConversionAllowed()) return false;   // 必应广告来的单不报谷歌转化
         if (!adsReady()) return false;       // 占位符没填 → 什么都不做
         var key = 'atg_conv_' + String(orderNumber);
         if (convFired[key]) return false;            // 同页面内已报过
@@ -309,31 +320,42 @@
 
   /* ---------- WhatsApp 来源开场白（wa.me / api.whatsapp.com 的 text 参数）----------
    * 默认：「Hi, I found you on your website」（HTML 里已写好，无 JS 也生效）
-   * 广告访客 = 进站 URL 带 gclid / gbraid / wbraid，或 utm_source=google 且 utm_medium=cpc
+   * 谷歌广告访客 = 进站 URL 带 gclid / gbraid / wbraid，或 utm_source=google 且 utm_medium=cpc
    *       → 改「Hi, I found you on Google Ads」；来源存 sessionStorage，同标签页翻别的页面保持。
+   * 必应广告访客 = 进站 URL 带 msclkid → 改「Hi, I found you on Bing Ads」。
+   * 最近一次点进来的为准：每次带广告参数的落地都覆盖 sessionStorage 里的来源；
+   *   同一条 URL 同时带谷歌和必应参数时，谷歌点击编号优先（gclid/gbraid/wbraid > msclkid）。
    * 只改 text 参数，号码 / 其他参数不动。
    */
   var WA_SRC_KEY = 'atg_wa_src';
   var WA_TEXT_WEB = 'Hi, I found you on your website';
   var WA_TEXT_ADS = 'Hi, I found you on Google Ads';
+  var WA_TEXT_BING = 'Hi, I found you on Bing Ads';
 
   function waLandingSource() {
     try {
       var q = new URLSearchParams(window.location.search || '');
       var g = param(q, ['gclid', 'gbraid', 'wbraid']);
+      var ms = param(q, ['msclkid']);
       var us = (param(q, ['utm_source']) || '').toLowerCase();
       var um = (param(q, ['utm_medium']) || '').toLowerCase();
-      if (g || (us === 'google' && um === 'cpc')) {
-        sessionStorage.setItem(WA_SRC_KEY, 'google');
-        return 'google';
+      var now = '';
+      if (g || (us === 'google' && um === 'cpc')) now = 'google';
+      else if (ms) now = 'bing';
+      if (now) {
+        sessionStorage.setItem(WA_SRC_KEY, now);   // 新的点击覆盖旧的（最近一次为准）
+        return now;
       }
-      if (sessionStorage.getItem(WA_SRC_KEY) === 'google') return 'google';
+      var old = sessionStorage.getItem(WA_SRC_KEY);
+      if (old === 'google' || old === 'bing') return old;   // 这次没带广告参数 → 沿用本标签页上次的
     } catch (e) { /* 隐私模式等异常 → 用默认开场白 */ }
     return 'website';
   }
 
   function waTextNow() {
-    if (waLandingSource() !== 'google') return WA_TEXT_WEB;
+    var src = waLandingSource();
+    if (src === 'bing') return WA_TEXT_BING;
+    if (src !== 'google') return WA_TEXT_WEB;
     try {
       var r = readRec();
       if (r && r.ref && r.ref_ok) return WA_TEXT_ADS + ' (Ref ' + r.ref + ')';
@@ -470,6 +492,7 @@
 
   function fireClickConversion(label) {
     if (!adsReady()) return;
+    if (!googleConversionAllowed()) return;   // 必应广告访客不报谷歌点击转化
     loadGtag();
     try {
       // 点击类转化按 Google Ads 建议带一个固定价值 1.0（动作本身若不计价值，Google 会忽略）
@@ -486,7 +509,7 @@
       var href = clickHref(e.target);
       if (!href) return;
       if (isWhatsAppHref(href)) {
-        if (adsReady() && !waClickAlreadySent()) {
+        if (adsReady() && googleConversionAllowed() && !waClickAlreadySent()) {
           markWaClickSent();
           fireClickConversion(GOOGLE_ADS_WHATSAPP_LABEL);
         }
