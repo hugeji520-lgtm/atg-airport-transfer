@@ -498,6 +498,7 @@ function closeChinaBanner(){
 
 document.addEventListener('DOMContentLoaded', function(){
   updateFormLang();
+  buildReturnPickerHTML();
   if((localStorage.getItem('atg_lang') || '') === 'zh'){
     const b = document.getElementById('langBtn');
     if(b) b.textContent = 'EN';
@@ -520,30 +521,158 @@ function updateFormLang(){
   const hour = document.getElementById('w_time_hour');
   const min = document.getElementById('w_time_min');
   const notes = document.getElementById('w_notes');
-  if(dir && dir.options.length >= 2){ dir.options[0].text = zh ? '接机' : 'Airport Pickup'; dir.options[1].text = zh ? '送机' : 'Airport Drop-off'; }
+  if(dir && dir.options.length >= 4){
+    dir.options[0].text = zh ? '接机' : 'Airport Pickup';
+    dir.options[1].text = zh ? '送机' : 'Airport Drop-off';
+    dir.options[2].text = zh ? '点对点' : 'Point to Point';
+    dir.options[3].text = zh ? '按小时包车' : 'Hourly Hire';
+  }
   if(hour) hour.options[0].text = zh ? '时' : 'Hour';
   if(min) min.options[0].text = zh ? '分' : 'Min';
+  const rh = document.getElementById('r_time_hour');
+  const rm = document.getElementById('r_time_min');
+  if(rh) rh.options[0].text = zh ? '时' : 'Hour';
+  if(rm) rm.options[0].text = zh ? '分' : 'Min';
+  const purpose = document.getElementById('w_purpose');
+  if(purpose && purpose.options.length >= 6){
+    const en = ['--','Wedding','Winery / Day tour','Business','Event','Other'];
+    const zhv = ['--','婚礼','酒庄 / 一日游','商务','活动','其他'];
+    for(let i=0;i<purpose.options.length;i++){ purpose.options[i].text = zh ? zhv[i] : en[i]; }
+  }
   if(notes) notes.placeholder = zh ? '例如：轮椅、大件行李...' : 'e.g. Wheelchair access, extra luggage...';
-  updateTimeLabel();
+  onDirChange();
   renderChildAges();
 }
 
 function updateTimeLabel(){
   const dirEl = document.getElementById('w_dir');
   const dir = dirEl ? dirEl.value : '';
-  const isPickup = dir === 'Airport Pickup';
   const en = document.getElementById('w_time_label_en');
   const zh = document.getElementById('w_time_label_zh');
-  if(en) en.textContent = isPickup ? 'Flight landing time *' : 'Pickup time *';
-  if(zh) zh.textContent = isPickup ? '航班落地时间 *' : '上车时间 *';
-  const meetWrap = document.getElementById('meetWrap');
-  if(meetWrap){
-    meetWrap.style.display = isPickup ? '' : 'none';
-    if(!isPickup){
-      const mc = document.getElementById('w_meet');
-      if(mc) mc.checked = false;
+  let enTxt, zhTxt;
+  if(dir === 'Airport Pickup'){ enTxt = 'Flight landing time *'; zhTxt = '航班落地时间 *'; }
+  else if(dir === 'Airport Drop-off'){ enTxt = 'Pickup time *'; zhTxt = '上车时间 *'; }
+  else if(dir === 'Point to Point'){ enTxt = 'Pickup time *'; zhTxt = '出发时间 *'; }
+  else { enTxt = 'Start time *'; zhTxt = '开始时间 *'; }
+  if(en) en.textContent = enTxt;
+  if(zh) zh.textContent = zhTxt;
+}
+
+function currentTripType(){
+  const dir = document.getElementById('w_dir').value;
+  if(dir === 'Airport Pickup') return 'pickup';
+  if(dir === 'Airport Drop-off') return 'dropoff';
+  if(dir === 'Point to Point') return 'p2p';
+  if(dir === 'Hourly Hire') return 'hourly';
+  return 'pickup';
+}
+
+function isAirportType(){
+  const t = currentTripType();
+  return t === 'pickup' || t === 'dropoff';
+}
+
+function updateSubmitBtnText(){
+  const b = document.getElementById('btnDirect');
+  if(!b) return;
+  const isAirport = isAirportType();
+  const en = b.querySelector('.lang-en');
+  const zh = b.querySelector('.lang-zh');
+  if(isAirport){ if(en) en.textContent = 'Submit Booking'; if(zh) zh.textContent = '直接提交预订'; }
+  else { if(en) en.textContent = 'Request a Quote'; if(zh) zh.textContent = '获取报价'; }
+}
+
+function toggleTripTypeFields(){
+  const t = currentTripType();
+  const show = function(id, on){ const el = document.getElementById(id); if(el) el.style.display = on ? '' : 'none'; };
+  const isAirport = (t === 'pickup' || t === 'dropoff');
+  const isP2P = t === 'p2p';
+  const isHourly = t === 'hourly';
+  show('flightWrap', isAirport);
+  show('extraStopWrap', isAirport);
+  show('quoteBtnWrap', isAirport);
+  show('meetWrap', t === 'pickup');
+  if(t !== 'pickup'){ const mc = document.getElementById('w_meet'); if(mc) mc.checked = false; }
+  show('dropoffWrap', isP2P);
+  show('returnWrap', isP2P);
+  show('hoursWrap', isHourly);
+  show('destWrap', isHourly);
+  show('endWrap', isHourly);
+  show('purposeWrap', isHourly);
+  show('vehPrefWrap', isP2P || isHourly);
+  const en = document.getElementById('w_address_label_en');
+  const zhEl = document.getElementById('w_address_label_zh');
+  if(isP2P || isHourly){ if(en) en.textContent = 'Pickup address *'; if(zhEl) zhEl.textContent = '上车地址 *'; }
+  else { if(en) en.textContent = 'Pickup / Address *'; if(zhEl) zhEl.textContent = '接送地址 *'; }
+  updateSubmitBtnText();
+}
+
+function onDirChange(){
+  updateTimeLabel();
+  toggleTripTypeFields();
+}
+
+function toggleReturnFields(){
+  const cb = document.getElementById('w_return');
+  const wrap = document.getElementById('returnFields');
+  if(wrap) wrap.style.display = (cb && cb.checked) ? 'block' : 'none';
+}
+
+function pickRDay(){ return document.getElementById('r_day').offsetParent !== null ? document.getElementById('r_day') : document.getElementById('r_day_zh'); }
+function pickRMonth(){ return document.getElementById('r_month').offsetParent !== null ? document.getElementById('r_month') : document.getElementById('r_month_zh'); }
+function pickRYear(){ return document.getElementById('r_year').offsetParent !== null ? document.getElementById('r_year') : document.getElementById('r_year_zh'); }
+
+function buildReturnPickerHTML(){
+  const el = document.getElementById('returnFields');
+  if(!el) return;
+  const st = 'flex:1;min-width:64px;padding:.7rem .9rem;border-radius:8px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:#fff;font-size:.9rem';
+  let days = '<option value="">Day</option>';
+  for(let i=1;i<=31;i++) days += '<option>'+i+'</option>';
+  let daysZh = '<option value="">日</option>';
+  for(let i=1;i<=31;i++) daysZh += '<option>'+i+'</option>';
+  const mEn = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const mZh = ['一月','二月','三月','四月','五月','六月','七月','八月','九月','十月','十一月','十二月'];
+  let months = '<option value="">Month</option>';
+  for(let i=1;i<=12;i++) months += '<option value="'+i+'">'+mEn[i-1]+'</option>';
+  let monthsZh = '<option value="">月</option>';
+  for(let i=1;i<=12;i++) monthsZh += '<option value="'+i+'">'+mZh[i-1]+'</option>';
+  let years = '<option value="">Year</option><option>2026</option><option>2027</option><option>2028</option>';
+  let yearsZh = '<option value="">年</option><option>2026</option><option>2027</option><option>2028</option>';
+  let hours = '<option value="">Hour</option>';
+  for(let h=0;h<=23;h++){ const v=String(h).padStart(2,'0'); hours += '<option value="'+v+'">'+v+'</option>'; }
+  let mins = '<option value="">Min</option>';
+  for(let m=0;m<=55;m+=5){ const v=String(m).padStart(2,'0'); mins += '<option value="'+v+'">'+v+'</option>'; }
+  el.innerHTML =
+    '<div style="font-size:.8rem;color:rgba(255,255,255,.7);margin-bottom:.3rem"><span class="lang-en">Return date &amp; time</span><span class="lang-zh">回程日期和时间</span></div>' +
+    '<div style="display:flex;gap:.5rem;flex-wrap:wrap">' +
+      '<select id="r_day" class="lang-en-only" style="'+st+'">'+days+'</select>' +
+      '<select id="r_day_zh" class="lang-zh" style="'+st+'">'+daysZh+'</select>' +
+      '<select id="r_month" class="lang-en-only" style="'+st+'">'+months+'</select>' +
+      '<select id="r_month_zh" class="lang-zh" style="'+st+'">'+monthsZh+'</select>' +
+      '<select id="r_year" class="lang-en-only" style="'+st+'">'+years+'</select>' +
+      '<select id="r_year_zh" class="lang-zh" style="'+st+'">'+yearsZh+'</select>' +
+    '</div>' +
+    '<div style="display:flex;gap:.5rem;margin-top:.5rem">' +
+      '<select id="r_time_hour" style="'+st+'">'+hours+'</select>' +
+      '<select id="r_time_min" style="'+st+'">'+mins+'</select>' +
+    '</div>';
+}
+
+function jumpToType(type, purpose){
+  const dir = document.getElementById('w_dir');
+  if(dir){
+    let val = 'Airport Pickup';
+    if(type === 'p2p') val = 'Point to Point';
+    else if(type === 'hourly') val = 'Hourly Hire';
+    dir.value = val;
+    onDirChange();
+    if(purpose){
+      const ps = document.getElementById('w_purpose');
+      if(ps) ps.value = purpose;
     }
   }
+  const b = document.getElementById('booking');
+  if(b) b.scrollIntoView({behavior:'smooth'});
 }
 
 function meetFlag(){
@@ -869,6 +998,7 @@ function lockBookingForm(){
 }
 
 async function submitDirect(){
+  if(!isAirportType()){ submitInquiry(); return; }
   const zh = document.documentElement.getAttribute('data-lang') === 'zh';
   const b = buildBooking();
   if(!b.ok){ showFormErrors(b.errors, zh); return; }
@@ -907,6 +1037,128 @@ async function submitDirect(){
       const err = (j && j.error) ? j.error : '';
       submitMsg(zh, 'fail', err);
       markWorkerField(err, j && j.field);
+      btn.disabled = false; btn.style.opacity = ''; btn.style.cursor = '';
+      if(window.turnstile) window.turnstile.reset();
+    }
+  } catch(e) {
+    submitMsg(zh, 'fail', 'network');
+    btn.disabled = false; btn.style.opacity = ''; btn.style.cursor = '';
+    if(window.turnstile) window.turnstile.reset();
+  }
+}
+
+function buildInquiry(){
+  const n = document.getElementById('w_name').value.trim();
+  const p = normalizePhone(document.getElementById('w_phone').value.trim());
+  const a = document.getElementById('w_address').value.trim();
+  const day = pickDay().value, month = pickMonth().value, year = pickYear().value;
+  const tmHour = document.getElementById('w_time_hour').value, tmMin = document.getElementById('w_time_min').value;
+  const zh = document.documentElement.getAttribute('data-lang') === 'zh';
+  clearFieldErrors();
+  const t = currentTripType();
+  const adults = parseInt(document.getElementById('w_adults').value) || 0;
+  const children = parseInt(document.getElementById('w_children').value) || 0;
+  const errors = [];
+  function err(field, zhMsg, enMsg){ showFieldError(field, zh ? zhMsg : enMsg); errors.push({field:field, zh:zhMsg, en:enMsg}); }
+  if(!n){ err('w_name', '姓名：请填写姓名', 'Name: please fill in your name'); }
+  if(!p){ err('w_phone', '电话号码：请填写手机号', 'Phone number: please fill in your phone number'); }
+  else {
+    const pc = checkPhone(p);
+    if(pc === 'zero_foreign'){ err('w_phone', '电话号码：海外号码请加国家区码，如 +86 / +44', 'Phone number: for overseas numbers please add your country code, e.g. +86 / +44'); }
+    else if(pc === 'bad'){ err('w_phone', '电话号码：请检查号码格式，如 0412 345 678', 'Phone number: please check the format (e.g. 0412 345 678)'); }
+  }
+  if(!a){ err('w_address', '地址：请填写上车地址', 'Address: please fill in the pickup address'); }
+  if(!tmHour || !tmMin){ err('w_time_hour', '时间：请选择时间', 'Time: please select a time'); }
+  if(!day || !month || !year){ err('w_day', '日期：请选择日期', 'Date: please select a date'); }
+  else if(dateIsPast(year + '-' + month.padStart(2,'0') + '-' + day.padStart(2,'0'))){ err('w_day', '日期：日期不能是过去', 'Date: please choose a date in the future'); }
+  if(t === 'p2p'){
+    const drop = document.getElementById('w_dropoff').value.trim();
+    if(!drop){ err('w_dropoff', '地址：请填写下车地址', 'Address: please fill in the drop-off address'); }
+    const rcb = document.getElementById('w_return');
+    if(rcb && rcb.checked){
+      const rd = pickRDay().value, rm = pickRMonth().value, ry = pickRYear().value;
+      if(!rd || !rm || !ry){ err('returnFields', '回程：请选择回程日期', 'Return: please select the return date'); }
+      else if(dateIsPast(ry + '-' + rm.padStart(2,'0') + '-' + rd.padStart(2,'0'))){ err('returnFields', '回程日期不能是过去', 'Return date cannot be in the past'); }
+    }
+  }
+  if(t === 'hourly'){
+    const h = document.getElementById('w_hours').value;
+    if(!h){ err('w_hours', '请选择包几小时', 'Please select the number of hours'); }
+  }
+  if(children > 0){
+    let allOk = true;
+    document.querySelectorAll('#childAgesList select.child-age').forEach(sel => { if(sel.value === '') allOk = false; });
+    if(!allOk){ err('childAgesList', '儿童年龄：请为每个儿童选择年龄', "Children's ages: please select an age for each child"); }
+  }
+  if(errors.length) return { ok: false, errors: errors };
+  const dt = year + '-' + month.padStart(2,'0') + '-' + day.padStart(2,'0');
+  const tm = tmHour + ':' + tmMin;
+  const pass = String(adults + children);
+  const out = {
+    ok: true, name: n, phone: p, direction: document.getElementById('w_dir').value,
+    date: dt, time: tm, address: a, passengers: pass,
+    luggage: document.getElementById('w_lug').value, child_ages: collectChildAges(),
+    vehicle_pref: document.getElementById('w_vehicle_pref').value.trim(),
+    notes: document.getElementById('w_notes').value.trim(), lang: zh ? 'zh' : 'en',
+  };
+  if(t === 'p2p'){
+    out.dropoff_address = document.getElementById('w_dropoff').value.trim();
+    const rcb = document.getElementById('w_return');
+    if(rcb && rcb.checked){
+      out.return_trip = '1';
+      out.return_date = pickRYear().value + '-' + pickRMonth().value.padStart(2,'0') + '-' + pickRDay().value.padStart(2,'0');
+      out.return_time = document.getElementById('r_time_hour').value + ':' + document.getElementById('r_time_min').value;
+    }
+  }
+  if(t === 'hourly'){
+    out.hours = document.getElementById('w_hours').value;
+    out.destinations = document.getElementById('w_destinations').value.trim();
+    out.end_address = document.getElementById('w_end_address').value.trim() || a;
+    out.purpose = document.getElementById('w_purpose').value;
+  }
+  return out;
+}
+
+function inquirySuccess(zh){
+  const el = document.getElementById('submitMsg');
+  el.innerHTML = zh
+    ? '已收到您的询价，我们会尽快给您发报价。'
+    : "Thanks, we've got your request. We'll send you a quote as soon as we can.";
+  el.style.display = 'block';
+  el.style.background = 'rgba(37,211,102,.16)';
+  el.style.color = '#a5e8b8';
+  el.scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+
+async function submitInquiry(){
+  const zh = document.documentElement.getAttribute('data-lang') === 'zh';
+  const b = buildInquiry();
+  if(!b.ok){ showFormErrors(b.errors, zh); return; }
+  const btn = document.getElementById('btnDirect');
+  btn.disabled = true; btn.style.opacity = '.55'; btn.style.cursor = 'not-allowed';
+  const token = (window.turnstile && window.turnstile.getResponse) ? window.turnstile.getResponse() : '';
+  if(!token){ submitMsg(zh, 'verify'); btn.disabled = false; btn.style.opacity = ''; btn.style.cursor = ''; return; }
+  try {
+    const payload = {
+      name: b.name, phone: b.phone, direction: b.direction, date: b.date, time: b.time,
+      address: b.address, passengers: b.passengers, luggage: b.luggage,
+      child_ages: b.child_ages, vehicle_pref: b.vehicle_pref, notes: b.notes,
+      dropoff_address: b.dropoff_address || '', return_trip: b.return_trip || '',
+      return_date: b.return_date || '', return_time: b.return_time || '',
+      hours: b.hours || '', destinations: b.destinations || '', end_address: b.end_address || '',
+      purpose: b.purpose || '', lang: b.lang, turnstile: token,
+    };
+    Object.assign(payload, trafficFields());
+    const res = await fetch(WORKER_URL + '/inquiry', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+    const j = await res.json();
+    if(j && j.ok){
+      inquirySuccess(zh);
+      btn.innerHTML = zh ? '✅ 已提交' : '✅ Submitted';
+      btn.style.opacity = '.8'; btn.style.cursor = 'default';
+      lockBookingForm();
+    } else {
+      const err = (j && j.error) ? j.error : '';
+      submitMsg(zh, 'fail', err);
       btn.disabled = false; btn.style.opacity = ''; btn.style.cursor = '';
       if(window.turnstile) window.turnstile.reset();
     }
@@ -974,6 +1226,7 @@ function resetBtnDirect(){
   const b = document.getElementById('btnDirect');
   if(!b) return;
   b.style.display = '';
+  if(!isAirportType()){ updateSubmitBtnText(); return; }
   const en = b.querySelector('.lang-en');
   const zh = b.querySelector('.lang-zh');
   if(en) en.textContent = 'Submit Booking';
@@ -1071,6 +1324,7 @@ function quoteSignature(){
           document.getElementById('w_lug').value, collectChildAges()].join('|');
 }
 function maybeAutoQuote(){
+  if(!isAirportType()) return;
   if(!quoteFieldsReady()) return;
   const sig = quoteSignature();
   if(sig === lastQuoteSig) return;
@@ -1663,13 +1917,15 @@ async function submitWithVehicle(){
         </div>
         <div class="form-row">
           <div class="form-group">
-            <label><span class="lang-en">Direction *</span><span class="lang-zh">方向 *</span></label>
-            <select id="w_dir" onchange="updateTimeLabel()">
+            <label><span class="lang-en">Trip type *</span><span class="lang-zh">行程类型 *</span></label>
+            <select id="w_dir" onchange="onDirChange()">
               <option value="Airport Pickup">Airport Pickup</option>
               <option value="Airport Drop-off">Airport Drop-off</option>
+              <option value="Point to Point">Point to Point</option>
+              <option value="Hourly Hire">Hourly Hire</option>
             </select>
           </div>
-          <div class="form-group">
+          <div class="form-group" id="flightWrap">
             <label><span class="lang-en">Flight No.</span><span class="lang-zh">航班号</span></label>
             <input type="text" id="w_flight" placeholder="e.g. CA 177">
           </div>
@@ -1732,9 +1988,40 @@ async function submitWithVehicle(){
             </div>
           </div>
         </div>
-        <div class="form-group">
-          <label><span class="lang-en">Pickup / Address *</span><span class="lang-zh">接送地址 *</span></label>
+        <div class="form-group" id="addressWrap">
+          <label><span class="lang-en" id="w_address_label_en">Pickup / Address *</span><span class="lang-zh" id="w_address_label_zh">接送地址 *</span></label>
           <input type="text" id="w_address" required placeholder="e.g. 29/325 Station St, Box Hill South">
+        </div>
+        <!-- 点对点：下车地址 -->
+        <div class="form-group" id="dropoffWrap" style="display:none">
+          <label><span class="lang-en">Drop-off address *</span><span class="lang-zh">下车地址 *</span></label>
+          <input type="text" id="w_dropoff" placeholder="e.g. 200 Collins St, Melbourne">
+        </div>
+        <!-- 点对点：回程 -->
+        <div class="form-group" id="returnWrap" style="display:none">
+          <label style="display:flex;align-items:flex-start;gap:.5rem;cursor:pointer;font-size:.9rem">
+            <input type="checkbox" id="w_return" style="width:auto;margin-top:.2rem" onchange="toggleReturnFields()">
+            <span><span class="lang-en">Return trip needed</span><span class="lang-zh">需要回程</span></span>
+          </label>
+          <div id="returnFields" style="display:none;margin-top:.6rem;padding:.8rem;border:1px solid rgba(255,255,255,.15);border-radius:8px"></div>
+        </div>
+        <!-- 按小时包车 -->
+        <div class="form-group" id="hoursWrap" style="display:none">
+          <label><span class="lang-en">Hours *</span><span class="lang-zh">包几小时 *</span></label>
+          <select id="w_hours">
+            <option value="">--</option>
+            <option>2</option><option>3</option><option>4</option><option>5</option><option>6</option>
+            <option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option>
+            <option>12+</option>
+          </select>
+        </div>
+        <div class="form-group" id="destWrap" style="display:none">
+          <label><span class="lang-en">Where would you like to go?</span><span class="lang-zh">想去哪些地方</span></label>
+          <textarea id="w_destinations" maxlength="300" placeholder="e.g. Yarra Valley wineries, Great Ocean Road..."></textarea>
+        </div>
+        <div class="form-group" id="endWrap" style="display:none">
+          <label><span class="lang-en">Drop-off location (default: pickup address)</span><span class="lang-zh">结束地点（默认同上车地址）</span></label>
+          <input type="text" id="w_end_address" placeholder="">
         </div>
         <div class="form-row">
           <div class="form-group">
@@ -1760,17 +2047,34 @@ async function submitWithVehicle(){
           <label><span class="lang-en">👶 Children's ages</span><span class="lang-zh">👶 儿童年龄</span></label>
           <div id="childAgesList" style="display:flex;flex-wrap:wrap;gap:.5rem .9rem"></div>
         </div>
+        <!-- 按小时：用途 -->
+        <div class="form-group" id="purposeWrap" style="display:none">
+          <label><span class="lang-en">Purpose</span><span class="lang-zh">用途</span></label>
+          <select id="w_purpose">
+            <option value="">--</option>
+            <option value="wedding">Wedding</option>
+            <option value="winery">Winery / Day tour</option>
+            <option value="business">Business</option>
+            <option value="event">Event</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+        <!-- 车型偏好（点对点 + 按小时） -->
+        <div class="form-group" id="vehPrefWrap" style="display:none">
+          <label><span class="lang-en">Vehicle preference (optional)</span><span class="lang-zh">车型偏好（可选）</span></label>
+          <input type="text" id="w_vehicle_pref" placeholder="e.g. Sedan, Van, Mercedes...">
+        </div>
         <div class="form-group">
           <label><span class="lang-en">Notes</span><span class="lang-zh">备注</span></label>
           <textarea id="w_notes" maxlength="500" placeholder="e.g. Wheelchair access, extra luggage..."></textarea>
         </div>
-        <div class="form-group" style="margin-top:-.2rem">
+        <div class="form-group" id="extraStopWrap" style="margin-top:-.2rem">
           <label style="display:flex;align-items:flex-start;gap:.5rem;cursor:pointer;font-size:.9rem">
             <input type="checkbox" id="w_extra_stop" style="width:auto;margin-top:.2rem">
             <span><span class="lang-en">Extra stop / additional address needed</span><span class="lang-zh">需要中途停靠 / 多一个地址</span></span>
           </label>
         </div>
-        <div class="form-group" style="text-align:center">
+        <div class="form-group" id="quoteBtnWrap" style="text-align:center">
           <button type="button" id="btnQuote" class="btn btn-primary" onclick="quotePrice()" style="flex:none;justify-content:center;padding:.8rem 2.5rem">🔍 <span class="lang-en">Check Price</span><span class="lang-zh">查看价格</span></button>
         </div>
         <div id="quoteBox" style="display:none;margin:0 0 1.2rem"></div>
@@ -1819,11 +2123,11 @@ async function submitWithVehicle(){
     </div>
     <div>
       <h4><span class="lang-en">Services</span><span class="lang-zh">服务</span></h4>
-      <p><span class="lang-en">Airport Transfer</span><span class="lang-zh">机场接送</span></p>
-      <p><span class="lang-en">Business / Corporate</span><span class="lang-zh">商务用车</span></p>
-      <p><span class="lang-en">Wedding Chauffeur</span><span class="lang-zh">婚礼用车</span></p>
-      <p><span class="lang-en">City Chauffeur</span><span class="lang-zh">市内用车</span></p>
-      <p><span class="lang-en">Tour Charter</span><span class="lang-zh">旅游包车</span></p>
+      <p><a href="#booking" onclick="jumpToType('airport'); return false;" style="color:rgba(255,255,255,.5);text-decoration:none"><span class="lang-en">Airport Transfer</span><span class="lang-zh">机场接送</span></a></p>
+      <p><a href="#booking" onclick="jumpToType('hourly','business'); return false;" style="color:rgba(255,255,255,.5);text-decoration:none"><span class="lang-en">Business / Corporate</span><span class="lang-zh">商务用车</span></a></p>
+      <p><a href="#booking" onclick="jumpToType('hourly','wedding'); return false;" style="color:rgba(255,255,255,.5);text-decoration:none"><span class="lang-en">Wedding Chauffeur</span><span class="lang-zh">婚礼用车</span></a></p>
+      <p><a href="#booking" onclick="jumpToType('p2p'); return false;" style="color:rgba(255,255,255,.5);text-decoration:none"><span class="lang-en">City Chauffeur</span><span class="lang-zh">市内用车</span></a></p>
+      <p><a href="#booking" onclick="jumpToType('hourly','winery'); return false;" style="color:rgba(255,255,255,.5);text-decoration:none"><span class="lang-en">Tour Charter</span><span class="lang-zh">旅游包车</span></a></p>
     </div>
     <div>
       <h4><span class="lang-en">Quick Links</span><span class="lang-zh">快速链接</span></h4>
