@@ -659,15 +659,12 @@ function buildReturnPickerHTML(){
     '</div>';
 }
 
-// ===== 询价功能开关（worker 部署前关闭，普通访客看不到点对点/按小时）=====
-// 网址加 ?inq=1 打开（并记住）；?inq=0 关闭。默认关闭。
+// ===== 询价功能已正式放开：点对点/按小时默认显示；?inq=0 临时关闭（回滚开关）=====
 function inquiryEnabled(){
   try {
-    const qp = new URLSearchParams(location.search);
-    if(qp.get('inq') === '1'){ try{ localStorage.setItem('atg_inquiry_on','1'); }catch(e){} }
-    else if(qp.get('inq') === '0'){ try{ localStorage.removeItem('atg_inquiry_on'); }catch(e){} }
-    return localStorage.getItem('atg_inquiry_on') === '1';
-  } catch(e){ return false; }
+    if(new URLSearchParams(location.search).get('inq') === '0'){ return false; }
+    return true;
+  } catch(e){ return true; }
 }
 
 function applyInquiryFlag(){
@@ -688,7 +685,7 @@ function applyInquiryFlag(){
       a.parentNode.replaceChild(span, a);
     });
   }
-  try { console.log('ATG inquiry feature:', on ? 'ON (test)' : 'OFF'); } catch(e){}
+  try { console.log('ATG inquiry feature:', on ? 'ON' : 'OFF'); } catch(e){}
 }
 
 function jumpToType(type, purpose){
