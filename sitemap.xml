@@ -6,6 +6,16 @@
     <priority>1.0</priority>
   </url>
   <url>
+    <loc>https://atgairporttransfer.com.au/point-to-point-transfers-melbourne</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://atgairporttransfer.com.au/hourly-chauffeur-hire-melbourne</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://atgairporttransfer.com.au/melbourne-airport-to-box-hill</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
