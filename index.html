@@ -556,6 +556,33 @@ function toggleLang(){
   localStorage.setItem('atg_lang', next);
   document.getElementById('langBtn').textContent = next === 'zh' ? 'EN' : '中文';
   updateFormLang();
+  rerenderQuote();
+}
+
+// 切语言后：重渲染已显示的报价结果（车型名 / 12座巴士卡 / 提示文字按新语言重画）
+function rerenderQuote(){
+  const zh = document.documentElement.getAttribute('data-lang') === 'zh';
+  const box = document.getElementById('quoteBox');
+  if(!box || box.style.display === 'none') return;
+  const sv = selectedVehicle, stv = selectedTransferVehicle, slv = selectedLargeVehicle;
+  if(isAirportType()){
+    if(lastAirportQuote){ renderQuote(lastAirportQuote, zh); }
+  } else if(transferStage === 'ambiguous' && lastTransferAmbiguous){
+    renderAmbiguousCandidates(lastTransferAmbiguous, zh);
+  } else if(pendingTransferResult && transferStage === 'options'){
+    renderVehicleOptions(pendingTransferResult, zh);
+  } else if(pendingTransferResult && transferStage === 'confirm'){
+    renderAddressConfirm(pendingTransferResult, zh);
+  } else {
+    return;
+  }
+  // 恢复选中状态 + 高亮（重渲染会清空选中）
+  selectedVehicle = sv; selectedTransferVehicle = stv; selectedLargeVehicle = slv;
+  [sv, stv, slv].forEach(function(veh){
+    if(!veh || !veh.vehicle) return;
+    const el = document.querySelector('.vehicle-opt[data-vehicle="' + veh.vehicle + '"]');
+    if(el){ el.style.borderColor = 'var(--gold)'; el.style.background = 'rgba(212,168,67,.12)'; }
+  });
 }
 
 function updateFormLang(){
@@ -1285,6 +1312,9 @@ async function quotePrice(){
 let selectedVehicle = null;
 let lastQuoteSig = '';
 let autoQuoteTimer = null;
+let lastAirportQuote = null;       // 最近一次机场报价结果（切语言重渲染用）
+let lastTransferAmbiguous = null;  // 最近一次点对点/包车歧义候选（切语言重渲染用）
+let transferStage = '';            // 点对点/包车当前显示阶段：'confirm' | 'options' | 'ambiguous'
 
 function hideBtnDirect(){
   const b = document.getElementById('btnDirect');
@@ -1312,10 +1342,14 @@ function resetBtnDirect(){
 function invalidateQuote(){
   selectedVehicle = null;
   selectedTransferVehicle = null;
+  selectedLargeVehicle = null;
   lastQuoteSig = '';
   lastTransferQuoteSig = '';
   pendingTransferResult = null;
   resolvedCandidate = null;
+  lastAirportQuote = null;
+  lastTransferAmbiguous = null;
+  transferStage = '';
   const box = document.getElementById('quoteBox');
   if(box){ box.style.display = 'none'; box.innerHTML = ''; }
   resetBtnDirect();
@@ -1382,6 +1416,7 @@ function submitLargeVehicle(){
 
 function renderQuote(j, zh){
   const box = document.getElementById('quoteBox');
+  lastAirportQuote = j;
   selectedVehicle = null;
   selectedLargeVehicle = null;
   if(currentPax() >= 8){ renderLargeVehicleOnly(zh); return; }
@@ -1562,14 +1597,19 @@ async function transferQuotePrice(){
 function renderTransferQuote(j, zh){
   const box = document.getElementById('quoteBox');
   selectedTransferVehicle = null;
+  lastTransferAmbiguous = null;
+  transferStage = '';
   // 地址歧义 → 候选点选
   if(j.ambiguous && j.ambiguous.candidates && j.ambiguous.candidates.length){
+    lastTransferAmbiguous = j.ambiguous;
+    transferStage = 'ambiguous';
     renderAmbiguousCandidates(j.ambiguous, zh);
     return;
   }
   if(j.auto_quote && j.transfer && j.transfer.options && j.transfer.options.length){
     hideBtnDirect();
     pendingTransferResult = j.transfer;
+    transferStage = 'confirm';
     renderAddressConfirm(j.transfer, zh);
   } else if(j.reason === 'no_vehicle'){
     renderLargeVehicleOnly(zh);
@@ -1647,6 +1687,7 @@ function renderAddressConfirm(t, zh){
 function confirmTransferAddresses(){
   const zh = document.documentElement.getAttribute('data-lang') === 'zh';
   if(!pendingTransferResult) return;
+  transferStage = 'options';
   renderVehicleOptions(pendingTransferResult, zh);
 }
 
