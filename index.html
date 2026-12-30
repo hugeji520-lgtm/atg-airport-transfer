@@ -753,7 +753,7 @@ function meetFlag(){
 }
 
 function renderChildAges(){
-  const adults = parseInt(document.getElementById('w_adults').value) || 0;
+  const adults = adultCount();
   const children = parseInt(document.getElementById('w_children').value) || 0;
   const total = document.getElementById('w_total');
   if(total) total.textContent = String(adults + children);
@@ -945,7 +945,7 @@ function buildBooking(){
   clearFieldErrors();
   const dir = document.getElementById('w_dir').value;
   const fl = document.getElementById('w_flight').value;
-  const adults = parseInt(document.getElementById('w_adults').value) || 0;
+  const adults = adultCount();
   const children = parseInt(document.getElementById('w_children').value) || 0;
   const errors = [];
   function err(field, zhMsg, enMsg){
@@ -1128,7 +1128,7 @@ function buildInquiry(){
   const zh = document.documentElement.getAttribute('data-lang') === 'zh';
   clearFieldErrors();
   const t = currentTripType();
-  const adults = parseInt(document.getElementById('w_adults').value) || 0;
+  const adults = adultCount();
   const children = parseInt(document.getElementById('w_children').value) || 0;
   const errors = [];
   function err(field, zhMsg, enMsg){ showFieldError(field, zh ? zhMsg : enMsg); errors.push({field:field, zh:zhMsg, en:enMsg}); }
@@ -1173,6 +1173,9 @@ function buildInquiry(){
     vehicle_pref: document.getElementById('w_vehicle_pref').value.trim(),
     notes: document.getElementById('w_notes').value.trim(), lang: zh ? 'zh' : 'en',
   };
+  if(t === 'pickup' || t === 'dropoff'){
+    out.flight = document.getElementById('w_flight').value.trim();
+  }
   if(t === 'p2p'){
     out.dropoff_address = document.getElementById('w_dropoff').value.trim();
     const rcb = document.getElementById('w_return');
@@ -1215,6 +1218,7 @@ async function submitInquiry(){
       name: b.name, phone: b.phone, direction: b.direction, date: b.date, time: b.time,
       address: b.address, passengers: b.passengers, luggage: b.luggage,
       child_ages: b.child_ages, vehicle_pref: b.vehicle_pref, notes: b.notes,
+      flight: b.flight || '',
       dropoff_address: b.dropoff_address || '', return_trip: b.return_trip || '',
       return_date: b.return_date || '', return_time: b.return_time || '',
       hours: b.hours || '', destinations: b.destinations || '', end_address: b.end_address || '',
@@ -1248,7 +1252,7 @@ async function quotePrice(){
   const dir = document.getElementById('w_dir').value;
   const day = pickDay().value, month = pickMonth().value, year = pickYear().value;
   const tmHour = document.getElementById('w_time_hour').value, tmMin = document.getElementById('w_time_min').value;
-  const adults = parseInt(document.getElementById('w_adults').value) || 0;
+  const adults = adultCount();
   const children = parseInt(document.getElementById('w_children').value) || 0;
   if(!a){ showFieldError('w_address', zh ? '请填写地址' : 'Please fill in address'); scrollTo('w_address'); return; }
   if(!addrDetailed(a)){ showFieldError('w_address', zh ? '请填写详细地址：门牌号 + 街道 + 区（不能只写区名）' : 'Please enter the full address: street number, street name and suburb'); scrollTo('w_address'); return; }
@@ -1317,9 +1321,58 @@ function invalidateQuote(){
   resetBtnDirect();
 }
 
+// ===== 大车（12 座小巴 / 巴士）：人工报价，不自动出价 =====
+const LARGE_VEHICLES = [
+  {vehicle:'minibus', name_en:'12-Seater Minibus', name_zh:'12 座小巴'},
+  {vehicle:'bus', name_en:'Bus (24/54 seats)', name_zh:'大巴（24/54 座）'}
+];
+let selectedLargeVehicle = null;
+function adultCount(){
+  const v = document.getElementById('w_adults').value;
+  if(v === '11+'){
+    const e = document.getElementById('w_adults_exact');
+    return parseInt(e && e.value) || 11;
+  }
+  return parseInt(v) || 0;
+}
+function onAdultsChange(){
+  const e = document.getElementById('w_adults_exact');
+  if(e) e.style.display = (document.getElementById('w_adults').value === '11+') ? '' : 'none';
+}
+function currentPax(){
+  return adultCount() + (parseInt(document.getElementById('w_children').value)||0);
+}
+function largeVehicleList(pax, regularCount){
+  if(pax >= 8) return LARGE_VEHICLES.slice(0,2);
+  if(pax >= 5 || regularCount === 0) return LARGE_VEHICLES.slice(0,1);
+  return [];
+}
+function largeVehicleCardHtml(o, zh){
+  return '<div class="vehicle-opt" onclick="selectLargeVehicle(this)" data-vehicle="' + o.vehicle + '" data-name-en="' + o.name_en + '" data-name-zh="' + o.name_zh + '" style="display:flex;justify-content:space-between;align-items:center;padding:.6rem .8rem;border:1px solid rgba(255,255,255,.12);border-radius:8px;margin-bottom:.4rem;cursor:pointer">' +
+    '<span style="color:#fff;font-weight:600">' + (zh ? o.name_zh : o.name_en) + '</span>' +
+    '<span style="color:var(--gold);font-size:.85rem;white-space:nowrap">' + (zh ? '人工报价' : 'Price on request') + '</span></div>';
+}
+function selectLargeVehicle(el){
+  document.querySelectorAll('.vehicle-opt').forEach(x => { x.style.borderColor = 'rgba(255,255,255,.12)'; x.style.background = 'transparent'; });
+  el.style.borderColor = 'var(--gold)';
+  el.style.background = 'rgba(212,168,67,.12)';
+  selectedLargeVehicle = { vehicle: el.dataset.vehicle, name_en: el.dataset.nameEn, name_zh: el.dataset.nameZh };
+  selectedVehicle = null;
+  selectedTransferVehicle = null;
+}
+function submitLargeVehicle(){
+  const zh = document.documentElement.getAttribute('data-lang') === 'zh';
+  if(!selectedLargeVehicle){ submitMsg(zh, 'vehicle'); return; }
+  const vp = document.getElementById('w_vehicle_pref');
+  if(vp) vp.value = selectedLargeVehicle.name_en;
+  selectedTransferVehicle = { vehicle: selectedLargeVehicle.vehicle, name_en: selectedLargeVehicle.name_en, name_zh: selectedLargeVehicle.name_zh };
+  submitInquiry();
+}
+
 function renderQuote(j, zh){
   const box = document.getElementById('quoteBox');
   selectedVehicle = null;
+  selectedLargeVehicle = null;
   if(j.auto_quote && j.options && j.options.length){
     hideBtnDirect();
     let html = '<div style="background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:1rem 1rem .5rem">';
@@ -1334,6 +1387,13 @@ function renderQuote(j, zh){
         '<span style="color:#fff;text-align:right">$' + o.total + ' &nbsp;<span style="color:rgba(255,255,255,.55);font-size:.82rem">' + (zh ? '订金 $' : 'deposit $') + o.deposit + '</span></span>' +
         '</div>';
     });
+    // 大车卡片（5+ 人显示 12 座；人少只放一行提示）
+    const _pax = currentPax();
+    const _large = largeVehicleList(_pax, j.options.length);
+    _large.forEach(o => { html += largeVehicleCardHtml(o, zh); });
+    if(_large.length === 0){
+      html += '<p style="margin-top:.5rem;color:rgba(255,255,255,.5);font-size:.78rem">' + (zh ? '8 人或以上？请咨询我们的 12 座小巴和巴士。' : 'Travelling with 8 or more? Ask us about 12-seaters and buses.') + '</p>';
+    }
     html += '<p style="margin-top:.5rem;color:rgba(255,255,255,.55);font-size:.78rem">' + (zh ? '价格按整车计，含 GST 和过路费。' : 'Prices are per vehicle, GST and tolls included.') + '</p>';
     html += '<label style="display:flex;align-items:flex-start;gap:.5rem;margin-top:.6rem;color:rgba(255,255,255,.8);font-size:.82rem;cursor:pointer;line-height:1.5"><input type="checkbox" id="termsChk" style="margin-top:.25rem;flex:none"><span>' +
       (zh ? '订金为总价的 30%，余款当天付司机（可刷卡或现金），或当天银行转账；也可付全款。取消：付全款——上车前 48 小时以外取消全退，48 小时以内扣总价 30%、其余退还；付订金——48 小时以外订金全退，48 小时以内订金不退。' : 'The deposit is 30% of the total; the balance is paid to the driver on the day (card or cash) or by bank transfer on the day, or you may pay the full amount upfront. Cancellation — full payment: cancel more than 48 hours before pickup for a full refund; within 48 hours we deduct 30% of the total and refund the rest. Deposit: cancel more than 48 hours before pickup for a full refund; within 48 hours the deposit is non-refundable.') +
@@ -1342,6 +1402,17 @@ function renderQuote(j, zh){
     html += '<button type="button" id="btnVehicleBook" class="btn btn-primary" onclick="submitWithVehicle()" style="width:100%;justify-content:center;margin-top:.8rem">📤 ' + (zh ? '确认选车并提交预订' : 'Confirm & Submit Booking') + '</button>';
     html += '</div>';
     box.innerHTML = html;
+  } else if(j.reason === 'no_vehicle'){
+    // 超载 / 超行李 → 大车人工报价
+    hideBtnDirect();
+    const _lp = currentPax();
+    const _lv = largeVehicleList(_lp, 0);
+    let _lh = '<div style="background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:1rem 1rem .5rem">';
+    _lh += '<p style="color:var(--gold);font-weight:600;margin-bottom:.6rem">' + (zh ? '您的团队需要大车，请选择（人工报价）' : 'Your group needs a larger vehicle — select one (manual quote)') + '</p>';
+    _lv.forEach(o => { _lh += largeVehicleCardHtml(o, zh); });
+    _lh += '<button type="button" id="btnVehicleBook" class="btn btn-primary" onclick="submitLargeVehicle()" style="width:100%;justify-content:center;margin-top:.8rem">📤 ' + (zh ? '提交询价（人工报价）' : 'Request a Quote') + '</button>';
+    _lh += '</div>';
+    box.innerHTML = _lh;
   } else {
     let reasonMsg;
     let hardBlock = false;
@@ -1371,6 +1442,7 @@ function selectVehicle(el){
   document.querySelectorAll('.vehicle-opt').forEach(x => { x.style.borderColor = 'rgba(255,255,255,.12)'; x.style.background = 'transparent'; });
   el.style.borderColor = 'var(--gold)';
   el.style.background = 'rgba(212,168,67,.12)';
+  selectedLargeVehicle = null;
   selectedVehicle = { vehicle: el.dataset.vehicle, total: el.dataset.total, deposit: el.dataset.deposit, name_en: el.dataset.nameEn, name_zh: el.dataset.nameZh };
 }
 
@@ -1399,7 +1471,7 @@ function transferQuoteFieldsReady(){
   const tmHour = document.getElementById('w_time_hour').value, tmMin = document.getElementById('w_time_min').value;
   if(!day || !month || !year || !tmHour || !tmMin) return false;
   if(dateIsPast(year + '-' + month.padStart(2,'0') + '-' + day.padStart(2,'0'))) return false;
-  const adults = parseInt(document.getElementById('w_adults').value) || 0;
+  const adults = adultCount();
   const children = parseInt(document.getElementById('w_children').value) || 0;
   if(adults + children < 1) return false;
   return true;
@@ -1427,7 +1499,7 @@ function buildTransferQuotePayload(){
   const t = currentTripType();
   const day = pickDay().value, month = pickMonth().value, year = pickYear().value;
   const tmHour = document.getElementById('w_time_hour').value, tmMin = document.getElementById('w_time_min').value;
-  const adults = parseInt(document.getElementById('w_adults').value) || 0;
+  const adults = adultCount();
   const children = parseInt(document.getElementById('w_children').value) || 0;
   const p = {
     direction: document.getElementById('w_dir').value,
@@ -1495,6 +1567,17 @@ function renderTransferQuote(j, zh){
     hideBtnDirect();
     pendingTransferResult = j.transfer;
     renderAddressConfirm(j.transfer, zh);
+  } else if(j.reason === 'no_vehicle'){
+    // 超载 / 超行李 → 大车人工报价
+    hideBtnDirect();
+    const _lp = currentPax();
+    const _lv = largeVehicleList(_lp, 0);
+    let _lh = '<div style="background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:1rem 1rem .5rem">';
+    _lh += '<p style="color:var(--gold);font-weight:600;margin-bottom:.6rem">' + (zh ? '您的团队需要大车，请选择（人工报价）' : 'Your group needs a larger vehicle — select one (manual quote)') + '</p>';
+    _lv.forEach(o => { _lh += largeVehicleCardHtml(o, zh); });
+    _lh += '<button type="button" id="btnVehicleBook" class="btn btn-primary" onclick="submitLargeVehicle()" style="width:100%;justify-content:center;margin-top:.8rem">📤 ' + (zh ? '提交询价（人工报价）' : 'Request a Quote') + '</button>';
+    _lh += '</div>';
+    box.innerHTML = _lh;
   } else {
     let reasonMsg;
     if(j.reason === 'airport_address'){
@@ -1588,6 +1671,13 @@ function renderVehicleOptions(t, zh){
       '<span style="color:#fff;font-weight:600">' + htmlEscape(zh ? o.name_zh : o.name_en) + '</span>' +
       '<span style="color:#fff;text-align:right">$' + o.total + '</span></div>';
   });
+  // 大车卡片（5+ 人显示 12 座；人少只放一行提示）
+  const _pax = currentPax();
+  const _large = largeVehicleList(_pax, t.options.length);
+  _large.forEach(o => { html += largeVehicleCardHtml(o, zh); });
+  if(_large.length === 0){
+    html += '<p style="margin-top:.5rem;color:rgba(255,255,255,.5);font-size:.78rem">' + (zh ? '8 人或以上？请咨询我们的 12 座小巴和巴士。' : 'Travelling with 8 or more? Ask us about 12-seaters and buses.') + '</p>';
+  }
   if(t.type === 'hourly'){
     html += '<p style="margin-top:.5rem;color:rgba(255,255,255,.55);font-size:.78rem">' + htmlEscape(zh ? t.note_zh : t.note_en) + '</p>';
   } else {
@@ -1601,10 +1691,12 @@ function selectTransferVehicle(el){
   document.querySelectorAll('.vehicle-opt').forEach(x => { x.style.borderColor = 'rgba(255,255,255,.12)'; x.style.background = 'transparent'; });
   el.style.borderColor = 'var(--gold)';
   el.style.background = 'rgba(212,168,67,.12)';
+  selectedLargeVehicle = null;
   selectedTransferVehicle = { vehicle: el.dataset.vehicle, total: el.dataset.total, name_en: el.dataset.nameEn, name_zh: el.dataset.nameZh };
 }
 function submitWithTransferVehicle(){
   const zh = document.documentElement.getAttribute('data-lang') === 'zh';
+  if(selectedLargeVehicle){ submitLargeVehicle(); return; }
   if(!selectedTransferVehicle){ submitMsg(zh, 'vehicle'); return; }
   submitInquiry();
 }
@@ -1630,7 +1722,7 @@ function quoteFieldsReady(){
   const tmHour = document.getElementById('w_time_hour').value, tmMin = document.getElementById('w_time_min').value;
   if(!day || !month || !year || !tmHour || !tmMin) return false;
   if(dateIsPast(year + '-' + month.padStart(2,'0') + '-' + day.padStart(2,'0'))) return false;
-  const adults = parseInt(document.getElementById('w_adults').value) || 0;
+  const adults = adultCount();
   const children = parseInt(document.getElementById('w_children').value) || 0;
   if(adults + children < 1) return false;
   return true;
@@ -1640,7 +1732,7 @@ function quoteSignature(){
   const tmHour = document.getElementById('w_time_hour').value, tmMin = document.getElementById('w_time_min').value;
   const a = document.getElementById('w_address').value.trim();
   const dir = document.getElementById('w_dir').value;
-  const adults = parseInt(document.getElementById('w_adults').value) || 0;
+  const adults = adultCount();
   const children = parseInt(document.getElementById('w_children').value) || 0;
   return [a, dir, year, month, day, tmHour, tmMin, adults, children,
           document.getElementById('w_lug').value, collectChildAges()].join('|');
@@ -1767,6 +1859,7 @@ function urgentNote(zh){
 
 async function submitWithVehicle(){
   const zh = document.documentElement.getAttribute('data-lang') === 'zh';
+  if(selectedLargeVehicle){ submitLargeVehicle(); return; }
   const b = buildBooking();
   if(!b.ok){ showFormErrors(b.errors, zh); return; }
   if(!selectedVehicle){ submitMsg(zh, 'vehicle'); return; }
@@ -2416,7 +2509,8 @@ async function submitWithVehicle(){
         <div class="form-row">
           <div class="form-group">
             <label><span class="lang-en">Adults</span><span class="lang-zh">成人</span></label>
-            <select id="w_adults" onchange="renderChildAges()"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11+</option></select>
+            <select id="w_adults" onchange="renderChildAges(); onAdultsChange()"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11+</option></select>
+            <input type="number" id="w_adults_exact" min="11" max="60" placeholder="11+" style="display:none;width:100%;margin-top:.4rem;padding:.6rem .8rem;border-radius:8px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:#fff;font-size:.9rem" oninput="renderChildAges()">
           </div>
           <div class="form-group">
             <label><span class="lang-en">Children</span><span class="lang-zh">儿童</span></label>
