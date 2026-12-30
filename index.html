@@ -1292,8 +1292,8 @@ function showBtnDirectManual(){
   b.style.display = '';
   const en = b.querySelector('.lang-en');
   const zh = b.querySelector('.lang-zh');
-  if(en) en.textContent = 'Submit & wait for manual quote';
-  if(zh) zh.textContent = '提交预订，等待人工报价';
+  if(en) en.textContent = 'Request a Quote';
+  if(zh) zh.textContent = '获取报价';
 }
 function resetBtnDirect(){
   const b = document.getElementById('btnDirect');
@@ -1472,11 +1472,15 @@ async function transferQuotePrice(){
   box.style.display = 'block';
   box.innerHTML = '<p style="text-align:center;color:rgba(255,255,255,.7)">' + (zh ? '正在查询价格…' : 'Checking price…') + '</p>';
   try {
-    const res = await fetch(WORKER_URL + '/quote', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(buildTransferQuotePayload()) });
+    const ctrl = new AbortController();
+    const timer = setTimeout(function(){ ctrl.abort(); }, 12000);
+    const res = await fetch(WORKER_URL + '/quote', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(buildTransferQuotePayload()), signal: ctrl.signal });
+    clearTimeout(timer);
     const j = await res.json();
     renderTransferQuote(j, zh);
   } catch(e) {
-    box.innerHTML = '<p style="text-align:center;color:#ffb4b4">' + (zh ? '查询失败，请稍后重试，或直接点下方提交询价' : 'Failed to get quote. Please try again, or submit your enquiry below') + '</p>';
+    box.innerHTML = '<p style="text-align:center;color:#ffb4b4">' + (zh ? '查询超时，请直接点下方「获取报价」，我们会尽快报价。' : 'Quote timed out — please submit your enquiry below and we will quote you shortly.') + '</p>';
+    showBtnDirectManual();
   }
 }
 function renderTransferQuote(j, zh){
@@ -1522,7 +1526,7 @@ function renderAmbiguousCandidates(amb, zh){
     html += '<div class="cand-opt" onclick="pickTransferCandidate(this)" data-side="' + amb.side + '" data-lat="' + c.lat + '" data-lon="' + c.lon + '" data-display="' + htmlEscape(c.display) + '" style="padding:.55rem .7rem;border:1px solid rgba(255,255,255,.12);border-radius:8px;margin-bottom:.35rem;cursor:pointer;color:#fff;font-size:.84rem">' +
       htmlEscape(c.display) + '</div>';
   });
-  html += '<p style="color:rgba(255,255,255,.5);font-size:.75rem;margin-top:.5rem">' + (zh ? '都不对？请直接点下方「获取报价」，我们会人工确认。' : 'None of these? Submit your enquiry below and we will confirm manually.') + '</p>';
+  html += '<p style="color:rgba(255,255,255,.55);font-size:.75rem;margin-top:.6rem">' + (zh ? '没有您的地址？请在地址里加上区名或邮编再查。' : 'Not listed? Add the suburb or postcode to your address and check again.') + '</p>';
   html += '</div>';
   box.innerHTML = html;
   showBtnDirectManual();
