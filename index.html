@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Melbourne Airport Transfers from $80 | GST & Tolls Included</title>
-<meta name="description" content="Fixed price Melbourne airport transfers from $80 — GST &amp; tolls included, no surge or hidden fees. Flight tracking, meet &amp; greet and multilingual drivers. Book online or via WhatsApp.">
+<meta name="description" content="Fixed price Melbourne airport transfers from $80 — GST &amp; tolls included, no surge or hidden fees. Flight tracking, meet &amp; greet and multilingual drivers. Point to point transfers and hourly chauffeur hire available.">
 
 <style>
 :root{--navy:#0f1b2d;--gold:#d4a843;--dark:#1a1a2e;--green:#25D366;--light:#f8f9fa;--gray:#666;--border:#e0e0e0}
@@ -311,6 +311,16 @@ body.has-banner .hero{padding-top:7.5rem!important}
 .china-card-content .section-sub{color:rgba(255,255,255,.94);margin-bottom:1.5rem;text-shadow:0 1px 8px rgba(0,0,0,.5)}
 @media(max-width:768px){.china-card{min-height:500px}.china-card-content{padding:2rem 1.25rem 3rem}}
 @media(min-width:769px){.china-card{min-height:520px}.china-card-content .section-title{font-size:2.2rem}.china-card-content .section-sub{font-size:1.1rem}.china-card-content .btn-primary{padding:1rem 2.4rem;font-size:1rem}}
+
+/* SERVICES */
+.service-grid{display:flex;flex-wrap:wrap;gap:1.5rem}
+.service-card{flex:1 1 280px;background:#fff;border:1px solid var(--border);border-radius:16px;padding:2rem 1.8rem;display:flex;flex-direction:column;text-align:left;transition:all .3s}
+.service-card:hover{transform:translateY(-4px);box-shadow:0 12px 35px rgba(0,0,0,.08)}
+.service-icon{font-size:2.2rem;margin-bottom:.8rem}
+.service-card h3{font-size:1.15rem;color:var(--navy);margin-bottom:.4rem}
+.service-from{color:var(--gold);font-weight:700;font-size:.95rem;margin-bottom:.6rem}
+.service-card p{color:var(--gray);font-size:.88rem;line-height:1.6;margin-bottom:1.2rem;flex:1}
+.service-card .btn{margin-top:auto;align-self:flex-start}
 </style>
 <meta property="og:title" content="ATG Airport Transfer Melbourne | Fixed Price Airport Transfers">
 <meta property="og:description" content="Fixed price airport transfers from Melbourne Airport. No surge, no hidden fees. Multilingual drivers. Book now.">
@@ -440,6 +450,38 @@ body.has-banner .hero{padding-top:7.5rem!important}
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "All Melbourne suburbs, plus Melbourne Airport (Tullamarine) and Avalon Airport."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Do you offer transfers that don't involve the airport?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. We offer point-to-point transfers between any two addresses across Melbourne and regional Victoria \u2014 dinners, events, hospital visits, the cruise terminal, Geelong, Ballarat and the Mornington Peninsula."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What's the minimum for hourly hire, and how many km are included?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Hourly hire has a 2-hour minimum and includes 25 km per hour. Bookings of 8 hours or more get a 5% discount."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can you take me to Geelong or the Mornington Peninsula?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. We run transfers to Geelong, Ballarat, the Mornington Peninsula and other regional Victorian destinations."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How do I book for 8 or more people?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "For groups of 8 or more, we arrange a 12-seat minibus or a larger bus (24/54 seats). Contact us for a custom quote."
       }
     }
   ]
@@ -1778,6 +1820,7 @@ async function submitWithVehicle(){
     <span></span><span></span><span></span>
   </button>
   <ul class="nav-links">
+    <li><a href="#services"><span class="lang-en">Services</span><span class="lang-zh">服务</span></a></li>
     <li><a href="#fleet"><span class="lang-en">Fleet</span><span class="lang-zh">车型</span></a></li>
     <li><a href="#pricing"><span class="lang-en">Pricing</span><span class="lang-zh">价格</span></a></li>
     <li><a href="#about"><span class="lang-en">Why Us</span><span class="lang-zh">优势</span></a></li>
@@ -1848,6 +1891,36 @@ async function submitWithVehicle(){
     <p style="margin-top:.4rem;color:rgba(255,255,255,.35);font-size:.65rem"><span class="lang-en">All prices include 10% GST &amp; tolls</span><span class="lang-zh">含GST及过路费</span></p>
   </div>
 </section>
+</section>
+
+<!-- SERVICES -->
+<section class="services" id="services">
+  <div class="container">
+    <h2 class="section-title"><span class="lang-en">Our Services</span><span class="lang-zh">我们的服务</span></h2>
+    <p class="section-sub"><span class="lang-en">Airport transfers, door-to-door rides and hourly chauffeur hire — all at a fixed price</span><span class="lang-zh">机场接送、门到门接送与按小时包车——全部一口价</span></p>
+    <div class="service-grid">
+      <div class="service-card">
+        <div class="service-icon">✈️</div>
+        <h3><span class="lang-en">Airport Transfers</span><span class="lang-zh">机场接送</span></h3>
+        <p><span class="lang-en">Fixed-price pickups and drop-offs between Melbourne Airport and all suburbs, with flight monitoring and free waiting time.</span><span class="lang-zh">墨尔本机场到各区一口价接送，实时航班跟踪，包含免费等候时间。</span></p>
+        <a class="btn btn-primary" href="#booking" onclick="jumpToType('airport'); return false;"><span class="lang-en">Book Now</span><span class="lang-zh">立即预订</span></a>
+      </div>
+      <div class="service-card">
+        <div class="service-icon">🚗</div>
+        <h3><span class="lang-en">Point to Point Transfers</span><span class="lang-zh">点对点接送</span></h3>
+        <p class="service-from"><span class="lang-en">from $80</span><span class="lang-zh">$80 起</span></p>
+        <p><span class="lang-en">Door to door across Melbourne and regional Victoria: dinners, events, hospital visits, cruise terminal, Geelong, Ballarat and the Mornington Peninsula.</span><span class="lang-zh">墨尔本市区及维州各地门到门：聚餐、活动、就医、邮轮码头，以及 Geelong、Ballarat、Mornington 半岛。</span></p>
+        <a class="btn btn-primary" href="#booking" onclick="jumpToType('p2p'); return false;"><span class="lang-en">Book Now</span><span class="lang-zh">立即预订</span></a>
+      </div>
+      <div class="service-card">
+        <div class="service-icon">🕐</div>
+        <h3><span class="lang-en">Hourly Hire</span><span class="lang-zh">按小时包车</span></h3>
+        <p class="service-from"><span class="lang-en">from $80 per hour</span><span class="lang-zh">每小时 $80 起</span></p>
+        <p><span class="lang-en">Your own car and driver for as long as you need (2-hour minimum): shopping, meetings, weddings, winery and day trips. 25 km per hour included.</span><span class="lang-zh">专车专司机，2 小时起：购物、商务、婚礼、酒庄和一日游。每小时含 25 公里。</span></p>
+        <a class="btn btn-primary" href="#booking" onclick="jumpToType('hourly'); return false;"><span class="lang-en">Book Now</span><span class="lang-zh">立即预订</span></a>
+      </div>
+    </div>
+  </div>
 </section>
 
 <!-- FLEET -->
@@ -2094,6 +2167,38 @@ async function submitWithVehicle(){
   <div class="faq-answer">
     <p class="lang-en">All Melbourne suburbs, plus Melbourne Airport (Tullamarine) and Avalon Airport.</p>
     <p class="lang-zh">覆盖墨尔本所有区域，以及墨尔本机场(Tullamarine)和阿瓦隆机场。</p>
+  </div>
+</details>
+
+<details class="faq-item">
+  <summary><span class="lang-en">Do you offer transfers that don't involve the airport?</span><span class="lang-zh">提供非机场的接送吗？</span></summary>
+  <div class="faq-answer">
+    <p class="lang-en">Yes. We offer point-to-point transfers between any two addresses across Melbourne and regional Victoria &mdash; dinners, events, hospital visits, the cruise terminal, Geelong, Ballarat and the Mornington Peninsula.</p>
+    <p class="lang-zh">有。我们提供墨尔本及维州各地任意两地之间的点对点接送——聚餐、活动、就医、邮轮码头，以及 Geelong、Ballarat、Mornington 半岛。</p>
+  </div>
+</details>
+
+<details class="faq-item">
+  <summary><span class="lang-en">What's the minimum for hourly hire, and how many km are included?</span><span class="lang-zh">包车最少几小时？含多少公里？</span></summary>
+  <div class="faq-answer">
+    <p class="lang-en">Hourly hire has a 2-hour minimum and includes 25 km per hour. Bookings of 8 hours or more get a 5% discount.</p>
+    <p class="lang-zh">按小时包车 2 小时起订，每小时含 25 公里。8 小时及以上享 95 折。</p>
+  </div>
+</details>
+
+<details class="faq-item">
+  <summary><span class="lang-en">Can you take me to Geelong or the Mornington Peninsula?</span><span class="lang-zh">能去 Geelong 和 Mornington 半岛吗？</span></summary>
+  <div class="faq-answer">
+    <p class="lang-en">Yes. We run transfers to Geelong, Ballarat, the Mornington Peninsula and other regional Victorian destinations.</p>
+    <p class="lang-zh">可以。我们提供前往 Geelong、Ballarat、Mornington 半岛及维州其他远郊的接送。</p>
+  </div>
+</details>
+
+<details class="faq-item">
+  <summary><span class="lang-en">How do I book for 8 or more people?</span><span class="lang-zh">8 人以上怎么订？</span></summary>
+  <div class="faq-answer">
+    <p class="lang-en">For groups of 8 or more, we arrange a 12-seat minibus or a larger bus (24/54 seats). Contact us for a custom quote.</p>
+    <p class="lang-zh">8 人及以上团体可预订 12 座小巴或更大巴士（24/54 座），请联系我们人工报价。</p>
   </div>
 </details>
 
@@ -2405,6 +2510,8 @@ async function submitWithVehicle(){
     <div>
       <h4><span class="lang-en">Services</span><span class="lang-zh">服务</span></h4>
       <p><a class="svc-link" href="#booking" onclick="jumpToType('airport'); return false;" style="color:rgba(255,255,255,.5);text-decoration:none"><span class="lang-en">Airport Transfer</span><span class="lang-zh">机场接送</span></a></p>
+      <p><a href="/point-to-point-transfers-melbourne" style="color:rgba(255,255,255,.5);text-decoration:none"><span class="lang-en">Point to Point Transfers</span><span class="lang-zh">点对点接送</span></a></p>
+      <p><a href="/hourly-chauffeur-hire-melbourne" style="color:rgba(255,255,255,.5);text-decoration:none"><span class="lang-en">Hourly Chauffeur Hire</span><span class="lang-zh">按小时包车</span></a></p>
       <p><a class="svc-link" href="#booking" onclick="jumpToType('hourly','business'); return false;" style="color:rgba(255,255,255,.5);text-decoration:none"><span class="lang-en">Business / Corporate</span><span class="lang-zh">商务用车</span></a></p>
       <p><a class="svc-link" href="#booking" onclick="jumpToType('hourly','wedding'); return false;" style="color:rgba(255,255,255,.5);text-decoration:none"><span class="lang-en">Wedding Chauffeur</span><span class="lang-zh">婚礼用车</span></a></p>
       <p><a class="svc-link" href="#booking" onclick="jumpToType('p2p'); return false;" style="color:rgba(255,255,255,.5);text-decoration:none"><span class="lang-en">City Chauffeur</span><span class="lang-zh">市内用车</span></a></p>
