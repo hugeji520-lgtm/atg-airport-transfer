@@ -1268,6 +1268,8 @@ function invalidateQuote(){
   selectedTransferVehicle = null;
   lastQuoteSig = '';
   lastTransferQuoteSig = '';
+  pendingTransferResult = null;
+  resolvedCandidate = null;
   const box = document.getElementById('quoteBox');
   if(box){ box.style.display = 'none'; box.innerHTML = ''; }
   resetBtnDirect();
@@ -1342,6 +1344,8 @@ function transferQuoteFlagEnabled(){
 let selectedTransferVehicle = null;
 let lastTransferQuoteSig = '';
 let transferAutoQuoteTimer = null;
+let pendingTransferResult = null;   // 待确认地址的报价（先核对地址再出价）
+let resolvedCandidate = null;       // 客人选定的歧义候选 {pickup|dropoff: {lat,lon,display}}
 
 function transferQuoteFieldsReady(){
   const t = currentTripType();
@@ -1403,6 +1407,11 @@ function buildTransferQuotePayload(){
   } else if(t === 'hourly'){
     p.hours = document.getElementById('w_hours').value;
   }
+  // 客人选定歧义候选 → 带坐标重算（后端跳过二次解析）
+  if(resolvedCandidate){
+    if(resolvedCandidate.pickup){ p.pickup_lat = resolvedCandidate.pickup.lat; p.pickup_lon = resolvedCandidate.pickup.lon; }
+    if(resolvedCandidate.dropoff){ p.dropoff_lat = resolvedCandidate.dropoff.lat; p.dropoff_lon = resolvedCandidate.dropoff.lon; }
+  }
   return p;
 }
 function onQuoteClick(){
@@ -1431,35 +1440,15 @@ async function transferQuotePrice(){
 function renderTransferQuote(j, zh){
   const box = document.getElementById('quoteBox');
   selectedTransferVehicle = null;
+  // 地址歧义 → 候选点选
+  if(j.ambiguous && j.ambiguous.candidates && j.ambiguous.candidates.length){
+    renderAmbiguousCandidates(j.ambiguous, zh);
+    return;
+  }
   if(j.auto_quote && j.transfer && j.transfer.options && j.transfer.options.length){
     hideBtnDirect();
-    const t = j.transfer;
-    let html = '<div style="background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:1rem 1rem .5rem">';
-    html += '<p style="color:rgba(255,255,255,.6);font-size:.78rem;margin-bottom:.6rem">' + (zh ? '请核对识别到的地址和公里数：' : 'Please check the recognised addresses and distance:') + '</p>';
-    if(t.type === 'point_to_point'){
-      (t.legs || []).forEach(function(lg){
-        html += '<div style="margin-bottom:.5rem;color:rgba(255,255,255,.82);font-size:.86rem;line-height:1.5">' +
-          '<strong>' + htmlEscape(zh ? lg.label_zh : lg.label_en) + '</strong> · ' + lg.km + ' km<br>' +
-          htmlEscape(lg.pickup) + ' → ' + htmlEscape(lg.dropoff) + '</div>';
-      });
-    } else {
-      html += '<div style="margin-bottom:.5rem;color:rgba(255,255,255,.82);font-size:.86rem;line-height:1.5">' +
-        htmlEscape(t.pickup) + '</div>';
-    }
-    html += '<p style="color:var(--gold);font-weight:600;margin:.5rem 0 .6rem">' + (zh ? '请选择车型' : 'Select a vehicle') + '</p>';
-    t.options.forEach(o => {
-      html += '<div class="vehicle-opt" onclick="selectTransferVehicle(this)" data-vehicle="' + o.vehicle + '" data-total="' + o.total + '" data-name-en="' + o.name_en + '" data-name-zh="' + o.name_zh + '" style="display:flex;justify-content:space-between;align-items:center;padding:.6rem .8rem;border:1px solid rgba(255,255,255,.12);border-radius:8px;margin-bottom:.4rem;cursor:pointer">' +
-        '<span style="color:#fff;font-weight:600">' + htmlEscape(zh ? o.name_zh : o.name_en) + '</span>' +
-        '<span style="color:#fff;text-align:right">$' + o.total + '</span></div>';
-    });
-    if(t.type === 'hourly'){
-      html += '<p style="margin-top:.5rem;color:rgba(255,255,255,.55);font-size:.78rem">' + htmlEscape(zh ? t.note_zh : t.note_en) + '</p>';
-    } else {
-      html += '<p style="margin-top:.5rem;color:rgba(255,255,255,.55);font-size:.78rem">' + (zh ? '价格按整车计，含 GST 和过路费。' : 'Prices are per vehicle, GST and tolls included.') + '</p>';
-    }
-    html += '<button type="button" id="btnVehicleBook" class="btn btn-primary" onclick="submitWithTransferVehicle()" style="width:100%;justify-content:center;margin-top:.8rem">📤 ' + (zh ? '确认选车并提交询价' : 'Confirm & Request Quote') + '</button>';
-    html += '</div>';
-    box.innerHTML = html;
+    pendingTransferResult = j.transfer;
+    renderAddressConfirm(j.transfer, zh);
   } else {
     let reasonMsg;
     if(j.reason === 'airport_address'){
@@ -1467,6 +1456,10 @@ function renderTransferQuote(j, zh){
     } else if(j.reason === 'date_past'){
       showFieldError('w_day', zh ? '日期不能是过去' : 'Please choose a date in the future');
       reasonMsg = zh ? '日期不能是过去，请重新选择。' : 'Please choose a date in the future.';
+    } else if(j.reason === 'distance_unreasonable'){
+      reasonMsg = zh ? '地址可能识别有误，请核对后再试，或直接点下方「获取报价」。' : 'The addresses may be incorrect — please check and try again, or submit your enquiry below.';
+    } else if(j.reason === 'hours_too_short'){
+      reasonMsg = zh ? '包车至少 2 小时起。' : 'Hourly hire is minimum 2 hours.';
     } else if(j.reason === 'address_not_found' || j.reason === 'geo_error' || j.reason === 'far_area_manual'){
       reasonMsg = zh ? '这个区域我们需要人工确认价格，请直接点下方「获取报价」，我们会尽快联系您。' : 'We will confirm the price for this area. Please submit your enquiry below and we will contact you shortly.';
     } else {
@@ -1475,6 +1468,88 @@ function renderTransferQuote(j, zh){
     showBtnDirectManual();
     box.innerHTML = '<div style="background:rgba(255,193,102,.12);border:1px solid rgba(255,193,102,.35);border-radius:10px;padding:1rem;text-align:center;color:#ffd27a">' + reasonMsg + '</div>';
   }
+}
+
+function renderAmbiguousCandidates(amb, zh){
+  const box = document.getElementById('quoteBox');
+  const sideLabel = amb.side === 'pickup' ? (zh ? '上车点' : 'pickup') : (zh ? '下车点' : 'drop-off');
+  let html = '<div style="background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:1rem">';
+  html += '<p style="color:rgba(255,255,255,.7);font-size:.82rem;margin-bottom:.6rem">' +
+    (zh ? '「' + sideLabel + '」地址有多个匹配，请选择正确的那个：' : 'Multiple matches for ' + sideLabel + ' — please choose the correct one:') + '</p>';
+  (amb.candidates || []).forEach(function(c){
+    html += '<div class="cand-opt" onclick="pickTransferCandidate(this)" data-side="' + amb.side + '" data-lat="' + c.lat + '" data-lon="' + c.lon + '" data-display="' + htmlEscape(c.display) + '" style="padding:.55rem .7rem;border:1px solid rgba(255,255,255,.12);border-radius:8px;margin-bottom:.35rem;cursor:pointer;color:#fff;font-size:.84rem">' +
+      htmlEscape(c.display) + '</div>';
+  });
+  html += '<p style="color:rgba(255,255,255,.5);font-size:.75rem;margin-top:.5rem">' + (zh ? '都不对？请直接点下方「获取报价」，我们会人工确认。' : 'None of these? Submit your enquiry below and we will confirm manually.') + '</p>';
+  html += '</div>';
+  box.innerHTML = html;
+  showBtnDirectManual();
+}
+
+function pickTransferCandidate(el){
+  resolvedCandidate = resolvedCandidate || {};
+  resolvedCandidate[el.dataset.side] = { lat: el.dataset.lat, lon: el.dataset.lon, display: el.dataset.display };
+  if(el.dataset.side === 'pickup'){
+    document.getElementById('w_address').value = el.dataset.display;
+  } else {
+    document.getElementById('w_dropoff').value = el.dataset.display;
+  }
+  transferQuotePrice();
+}
+
+function renderAddressConfirm(t, zh){
+  const box = document.getElementById('quoteBox');
+  let html = '<div style="background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:1rem 1rem .6rem">';
+  html += '<p style="color:rgba(255,255,255,.6);font-size:.78rem;margin-bottom:.6rem">' + (zh ? '请核对识别到的地址和公里数：' : 'Please check the recognised addresses and distance:') + '</p>';
+  if(t.type === 'point_to_point'){
+    (t.legs || []).forEach(function(lg){
+      html += '<div style="margin-bottom:.5rem;color:rgba(255,255,255,.82);font-size:.86rem;line-height:1.5">' +
+        '<strong>' + htmlEscape(zh ? lg.label_zh : lg.label_en) + '</strong> · ' + lg.km + ' km<br>' +
+        htmlEscape(lg.pickup) + ' → ' + htmlEscape(lg.dropoff) + '</div>';
+    });
+  } else {
+    html += '<div style="margin-bottom:.5rem;color:rgba(255,255,255,.82);font-size:.86rem;line-height:1.5">' +
+      htmlEscape(t.pickup) + '</div>';
+    if(t.min_hours_applied){
+      html += '<div style="margin-bottom:.5rem;color:var(--gold);font-weight:600;font-size:.86rem">' +
+        (zh ? '该地区最少 ' + t.hours + ' 小时' : 'Minimum ' + t.hours + ' hours for this area') + '</div>';
+    }
+  }
+  html += '<button type="button" class="btn btn-primary" onclick="confirmTransferAddresses()" style="width:100%;justify-content:center;margin-top:.4rem">✅ ' + (zh ? '地址正确，查看价格' : 'Yes, addresses are correct') + '</button>';
+  html += '</div>';
+  box.innerHTML = html;
+}
+
+function confirmTransferAddresses(){
+  const zh = document.documentElement.getAttribute('data-lang') === 'zh';
+  if(!pendingTransferResult) return;
+  renderVehicleOptions(pendingTransferResult, zh);
+}
+
+function renderVehicleOptions(t, zh){
+  const box = document.getElementById('quoteBox');
+  let html = '<div style="background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:1rem 1rem .5rem">';
+  html += '<p style="color:rgba(255,255,255,.55);font-size:.75rem;margin-bottom:.6rem">';
+  if(t.type === 'point_to_point'){
+    html += (t.legs || []).map(function(lg){ return htmlEscape(lg.pickup + ' → ' + lg.dropoff) + ' (' + lg.km + ' km)'; }).join(' · ');
+  } else {
+    html += htmlEscape(t.pickup) + (t.min_hours_applied ? ' · ' + (zh ? '最少 ' + t.hours + ' 小时' : 'min ' + t.hours + ' h') : '');
+  }
+  html += '</p>';
+  html += '<p style="color:var(--gold);font-weight:600;margin:.4rem 0 .6rem">' + (zh ? '请选择车型' : 'Select a vehicle') + '</p>';
+  t.options.forEach(o => {
+    html += '<div class="vehicle-opt" onclick="selectTransferVehicle(this)" data-vehicle="' + o.vehicle + '" data-total="' + o.total + '" data-name-en="' + o.name_en + '" data-name-zh="' + o.name_zh + '" style="display:flex;justify-content:space-between;align-items:center;padding:.6rem .8rem;border:1px solid rgba(255,255,255,.12);border-radius:8px;margin-bottom:.4rem;cursor:pointer">' +
+      '<span style="color:#fff;font-weight:600">' + htmlEscape(zh ? o.name_zh : o.name_en) + '</span>' +
+      '<span style="color:#fff;text-align:right">$' + o.total + '</span></div>';
+  });
+  if(t.type === 'hourly'){
+    html += '<p style="margin-top:.5rem;color:rgba(255,255,255,.55);font-size:.78rem">' + htmlEscape(zh ? t.note_zh : t.note_en) + '</p>';
+  } else {
+    html += '<p style="margin-top:.5rem;color:rgba(255,255,255,.55);font-size:.78rem">' + (zh ? '价格按整车计，含 GST 和过路费。' : 'Prices are per vehicle, GST and tolls included.') + '</p>';
+  }
+  html += '<button type="button" id="btnVehicleBook" class="btn btn-primary" onclick="submitWithTransferVehicle()" style="width:100%;justify-content:center;margin-top:.8rem">📤 ' + (zh ? '确认选车并提交询价' : 'Confirm & Request Quote') + '</button>';
+  html += '</div>';
+  box.innerHTML = html;
 }
 function selectTransferVehicle(el){
   document.querySelectorAll('.vehicle-opt').forEach(x => { x.style.borderColor = 'rgba(255,255,255,.12)'; x.style.background = 'transparent'; });
