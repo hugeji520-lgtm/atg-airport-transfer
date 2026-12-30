@@ -1352,6 +1352,17 @@ function largeVehicleCardHtml(o, zh){
     '<span style="color:#fff;font-weight:600">' + (zh ? o.name_zh : o.name_en) + '</span>' +
     '<span style="color:var(--gold);font-size:.85rem;white-space:nowrap">' + (zh ? '人工报价' : 'Price on request') + '</span></div>';
 }
+function renderLargeVehicleOnly(zh){
+  const box = document.getElementById('quoteBox');
+  hideBtnDirect();
+  const _lv = largeVehicleList(currentPax(), 0);
+  let _lh = '<div style="background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:1rem 1rem .5rem">';
+  _lh += '<p style="color:var(--gold);font-weight:600;margin-bottom:.6rem">' + (zh ? '您的团队需要大车，请选择（人工报价）' : 'Your group needs a larger vehicle — select one (manual quote)') + '</p>';
+  _lv.forEach(o => { _lh += largeVehicleCardHtml(o, zh); });
+  _lh += '<button type="button" id="btnVehicleBook" class="btn btn-primary" onclick="submitLargeVehicle()" style="width:100%;justify-content:center;margin-top:.8rem">📤 ' + (zh ? '提交询价（人工报价）' : 'Request a Quote') + '</button>';
+  _lh += '</div>';
+  box.innerHTML = _lh;
+}
 function selectLargeVehicle(el){
   document.querySelectorAll('.vehicle-opt').forEach(x => { x.style.borderColor = 'rgba(255,255,255,.12)'; x.style.background = 'transparent'; });
   el.style.borderColor = 'var(--gold)';
@@ -1373,6 +1384,7 @@ function renderQuote(j, zh){
   const box = document.getElementById('quoteBox');
   selectedVehicle = null;
   selectedLargeVehicle = null;
+  if(currentPax() >= 8){ renderLargeVehicleOnly(zh); return; }
   if(j.auto_quote && j.options && j.options.length){
     hideBtnDirect();
     let html = '<div style="background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:1rem 1rem .5rem">';
@@ -1403,16 +1415,7 @@ function renderQuote(j, zh){
     html += '</div>';
     box.innerHTML = html;
   } else if(j.reason === 'no_vehicle'){
-    // 超载 / 超行李 → 大车人工报价
-    hideBtnDirect();
-    const _lp = currentPax();
-    const _lv = largeVehicleList(_lp, 0);
-    let _lh = '<div style="background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:1rem 1rem .5rem">';
-    _lh += '<p style="color:var(--gold);font-weight:600;margin-bottom:.6rem">' + (zh ? '您的团队需要大车，请选择（人工报价）' : 'Your group needs a larger vehicle — select one (manual quote)') + '</p>';
-    _lv.forEach(o => { _lh += largeVehicleCardHtml(o, zh); });
-    _lh += '<button type="button" id="btnVehicleBook" class="btn btn-primary" onclick="submitLargeVehicle()" style="width:100%;justify-content:center;margin-top:.8rem">📤 ' + (zh ? '提交询价（人工报价）' : 'Request a Quote') + '</button>';
-    _lh += '</div>';
-    box.innerHTML = _lh;
+    renderLargeVehicleOnly(zh);
   } else {
     let reasonMsg;
     let hardBlock = false;
@@ -1568,16 +1571,7 @@ function renderTransferQuote(j, zh){
     pendingTransferResult = j.transfer;
     renderAddressConfirm(j.transfer, zh);
   } else if(j.reason === 'no_vehicle'){
-    // 超载 / 超行李 → 大车人工报价
-    hideBtnDirect();
-    const _lp = currentPax();
-    const _lv = largeVehicleList(_lp, 0);
-    let _lh = '<div style="background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:1rem 1rem .5rem">';
-    _lh += '<p style="color:var(--gold);font-weight:600;margin-bottom:.6rem">' + (zh ? '您的团队需要大车，请选择（人工报价）' : 'Your group needs a larger vehicle — select one (manual quote)') + '</p>';
-    _lv.forEach(o => { _lh += largeVehicleCardHtml(o, zh); });
-    _lh += '<button type="button" id="btnVehicleBook" class="btn btn-primary" onclick="submitLargeVehicle()" style="width:100%;justify-content:center;margin-top:.8rem">📤 ' + (zh ? '提交询价（人工报价）' : 'Request a Quote') + '</button>';
-    _lh += '</div>';
-    box.innerHTML = _lh;
+    renderLargeVehicleOnly(zh);
   } else {
     let reasonMsg;
     if(j.reason === 'airport_address'){
@@ -1657,6 +1651,7 @@ function confirmTransferAddresses(){
 
 function renderVehicleOptions(t, zh){
   const box = document.getElementById('quoteBox');
+  if(currentPax() >= 8){ renderLargeVehicleOnly(zh); return; }
   let html = '<div style="background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:1rem 1rem .5rem">';
   html += '<p style="color:rgba(255,255,255,.55);font-size:.75rem;margin-bottom:.6rem">';
   if(t.type === 'point_to_point'){
