@@ -1449,14 +1449,15 @@ function selectVehicle(el){
   selectedVehicle = { vehicle: el.dataset.vehicle, total: el.dataset.total, deposit: el.dataset.deposit, name_en: el.dataset.nameEn, name_zh: el.dataset.nameZh };
 }
 
-// ===== 点对点 / 按小时包车 自动报价（?quote=1 开启，先内测）=====
+// ===== 点对点 / 按小时包车 自动报价（默认开启，?quote=0 可临时关掉）=====
 function htmlEscape(s){
   return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
     return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
   });
 }
 function transferQuoteFlagEnabled(){
-  try { return new URLSearchParams(location.search).get('quote') === '1'; } catch(e){ return false; }
+  // 正式放开：默认启用；?quote=0 可临时关掉
+  try { return new URLSearchParams(location.search).get('quote') !== '0'; } catch(e){ return true; }
 }
 let selectedTransferVehicle = null;
 let lastTransferQuoteSig = '';
