@@ -499,6 +499,7 @@ function closeChinaBanner(){
 document.addEventListener('DOMContentLoaded', function(){
   updateFormLang();
   buildReturnPickerHTML();
+  applyInquiryFlag();
   if((localStorage.getItem('atg_lang') || '') === 'zh'){
     const b = document.getElementById('langBtn');
     if(b) b.textContent = 'EN';
@@ -656,6 +657,38 @@ function buildReturnPickerHTML(){
       '<select id="r_time_hour" style="'+st+'">'+hours+'</select>' +
       '<select id="r_time_min" style="'+st+'">'+mins+'</select>' +
     '</div>';
+}
+
+// ===== 询价功能开关（worker 部署前关闭，普通访客看不到点对点/按小时）=====
+// 网址加 ?inq=1 打开（并记住）；?inq=0 关闭。默认关闭。
+function inquiryEnabled(){
+  try {
+    const qp = new URLSearchParams(location.search);
+    if(qp.get('inq') === '1'){ try{ localStorage.setItem('atg_inquiry_on','1'); }catch(e){} }
+    else if(qp.get('inq') === '0'){ try{ localStorage.removeItem('atg_inquiry_on'); }catch(e){} }
+    return localStorage.getItem('atg_inquiry_on') === '1';
+  } catch(e){ return false; }
+}
+
+function applyInquiryFlag(){
+  const on = inquiryEnabled();
+  const dir = document.getElementById('w_dir');
+  if(dir){
+    if(!on && dir.options.length > 2){
+      // 关掉：移除「点对点」「按小时包车」两个选项，只留接机/送机
+      for(let i = dir.options.length - 1; i >= 2; i--){ dir.remove(i); }
+      if(dir.value !== 'Airport Pickup' && dir.value !== 'Airport Drop-off') dir.value = 'Airport Pickup';
+    }
+  }
+  if(!on){
+    // 关掉：页脚服务链接还原成纯文本
+    document.querySelectorAll('a.svc-link').forEach(function(a){
+      const span = document.createElement('span');
+      span.innerHTML = a.innerHTML;
+      a.parentNode.replaceChild(span, a);
+    });
+  }
+  try { console.log('ATG inquiry feature:', on ? 'ON (test)' : 'OFF'); } catch(e){}
 }
 
 function jumpToType(type, purpose){
@@ -2123,11 +2156,11 @@ async function submitWithVehicle(){
     </div>
     <div>
       <h4><span class="lang-en">Services</span><span class="lang-zh">服务</span></h4>
-      <p><a href="#booking" onclick="jumpToType('airport'); return false;" style="color:rgba(255,255,255,.5);text-decoration:none"><span class="lang-en">Airport Transfer</span><span class="lang-zh">机场接送</span></a></p>
-      <p><a href="#booking" onclick="jumpToType('hourly','business'); return false;" style="color:rgba(255,255,255,.5);text-decoration:none"><span class="lang-en">Business / Corporate</span><span class="lang-zh">商务用车</span></a></p>
-      <p><a href="#booking" onclick="jumpToType('hourly','wedding'); return false;" style="color:rgba(255,255,255,.5);text-decoration:none"><span class="lang-en">Wedding Chauffeur</span><span class="lang-zh">婚礼用车</span></a></p>
-      <p><a href="#booking" onclick="jumpToType('p2p'); return false;" style="color:rgba(255,255,255,.5);text-decoration:none"><span class="lang-en">City Chauffeur</span><span class="lang-zh">市内用车</span></a></p>
-      <p><a href="#booking" onclick="jumpToType('hourly','winery'); return false;" style="color:rgba(255,255,255,.5);text-decoration:none"><span class="lang-en">Tour Charter</span><span class="lang-zh">旅游包车</span></a></p>
+      <p><a class="svc-link" href="#booking" onclick="jumpToType('airport'); return false;" style="color:rgba(255,255,255,.5);text-decoration:none"><span class="lang-en">Airport Transfer</span><span class="lang-zh">机场接送</span></a></p>
+      <p><a class="svc-link" href="#booking" onclick="jumpToType('hourly','business'); return false;" style="color:rgba(255,255,255,.5);text-decoration:none"><span class="lang-en">Business / Corporate</span><span class="lang-zh">商务用车</span></a></p>
+      <p><a class="svc-link" href="#booking" onclick="jumpToType('hourly','wedding'); return false;" style="color:rgba(255,255,255,.5);text-decoration:none"><span class="lang-en">Wedding Chauffeur</span><span class="lang-zh">婚礼用车</span></a></p>
+      <p><a class="svc-link" href="#booking" onclick="jumpToType('p2p'); return false;" style="color:rgba(255,255,255,.5);text-decoration:none"><span class="lang-en">City Chauffeur</span><span class="lang-zh">市内用车</span></a></p>
+      <p><a class="svc-link" href="#booking" onclick="jumpToType('hourly','winery'); return false;" style="color:rgba(255,255,255,.5);text-decoration:none"><span class="lang-en">Tour Charter</span><span class="lang-zh">旅游包车</span></a></p>
     </div>
     <div>
       <h4><span class="lang-en">Quick Links</span><span class="lang-zh">快速链接</span></h4>
