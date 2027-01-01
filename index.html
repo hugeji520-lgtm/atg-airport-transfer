@@ -2686,7 +2686,7 @@ async function submitWithVehicle(){
     </div>
   </div>
   <div class="copyright">
-    &copy; 2026 ATG Airport Transfer. Australia Travelling GROUP.
+    &copy; <span id="year"></span> ATG Airport Transfer. Australia Travelling GROUP.
     <span class="lang-en">All rights reserved.</span><span class="lang-zh">保留所有权利。</span>
   </div>
 </footer>
@@ -2763,6 +2763,8 @@ if ('IntersectionObserver' in window) {
   var zh = document.getElementById('w_year_zh');
   if(en) en.insertAdjacentHTML('beforeend', opts);
   if(zh) zh.insertAdjacentHTML('beforeend', opts);
+  var yr = document.getElementById('year');
+  if(yr) yr.textContent = new Date().getFullYear();
 })();
 </script>
 <script>
