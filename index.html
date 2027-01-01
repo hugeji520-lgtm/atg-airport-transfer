@@ -706,8 +706,10 @@ function buildReturnPickerHTML(){
   for(let i=1;i<=12;i++) months += '<option value="'+i+'">'+mEn[i-1]+'</option>';
   let monthsZh = '<option value="">月</option>';
   for(let i=1;i<=12;i++) monthsZh += '<option value="'+i+'">'+mZh[i-1]+'</option>';
-  let years = '<option value="">Year</option><option>2026</option><option>2027</option><option>2028</option>';
-  let yearsZh = '<option value="">年</option><option>2026</option><option>2027</option><option>2028</option>';
+  const _curYear = new Date().getFullYear();
+  let years = '<option value="">Year</option>';
+  let yearsZh = '<option value="">年</option>';
+  for(let y=_curYear; y<_curYear+3; y++){ years += '<option>'+y+'</option>'; yearsZh += '<option>'+y+'</option>'; }
   let hours = '<option value="">Hour</option>';
   for(let h=0;h<=23;h++){ const v=String(h).padStart(2,'0'); hours += '<option value="'+v+'">'+v+'</option>'; }
   let mins = '<option value="">Min</option>';
@@ -2491,11 +2493,9 @@ async function submitWithVehicle(){
               </select>
               <select id="w_year" class="lang-en-only" required style="flex:1;padding:.7rem .9rem;border-radius:8px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:#fff;font-size:.9rem">
                 <option value="">Year</option>
-                <option>2026</option><option>2027</option><option>2028</option>
               </select>
               <select id="w_year_zh" class="lang-zh" style="flex:1;padding:.7rem .9rem;border-radius:8px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:#fff;font-size:.9rem">
                 <option value="">年</option>
-                <option>2026</option><option>2027</option><option>2028</option>
               </select>
             </div>
           </div>
@@ -2755,12 +2755,25 @@ if ('IntersectionObserver' in window) {
 }
 </script>
 <script>
+// 年份下拉：从当前年起 3 年，动态生成（以后不用每年手改）
+(function(){
+  var y = new Date().getFullYear(), opts = '';
+  for(var i=0;i<3;i++) opts += '<option>' + (y+i) + '</option>';
+  var en = document.getElementById('w_year');
+  var zh = document.getElementById('w_year_zh');
+  if(en) en.insertAdjacentHTML('beforeend', opts);
+  if(zh) zh.insertAdjacentHTML('beforeend', opts);
+})();
+</script>
+<script>
 // ===== 地址自动补全（Google Places Autocomplete (New)，限维州）=====
-// 默认关闭，只有 ?ac=1 才启用；补全挂了/未启用都不影响正常手打地址下单。
+// 默认开启；?ac=0 可临时关闭；AC_ENABLED 是一键总开关（要关就改这里为 false）。
+// 补全挂了/关闭都不影响正常手打地址下单。
 // 所有地址框（机场接送 w_address / 点对点上下车 w_address+w_dropoff / 按小时 w_address+w_end_address）都生效。
 (function(){
-  var AC_ON = false;
-  try { AC_ON = new URLSearchParams(location.search).get('ac') === '1'; } catch(e){}
+  var AC_ENABLED = true;   // ★ 一键关闭自动补全：改成 false 即可
+  var AC_ON = AC_ENABLED;
+  try { if(new URLSearchParams(location.search).get('ac') === '0') AC_ON = false; } catch(e){}
   if(!AC_ON) return;
 
   var AC_FIELDS = ['w_address', 'w_dropoff', 'w_end_address'];
