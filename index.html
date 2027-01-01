@@ -929,6 +929,23 @@ function isAirportSide(a, dir){
   return !SUBURBS.has(normAddr(rest));
 }
 
+// ===== 墨尔本机场（Tullamarine）本身识别（与后端 order_check.is_melbourne_airport 一致）=====
+// 只认机场本身，排除 Essendon/Avalon、以及 Tullamarine 街道住址（含街道词）。
+const MEL_AIRPORT_RE = /\bmelbourne\s+airport\b|\btullamarine\s+airport\b|\bmel\b/i;
+const MEL_TERMINAL_RE = /\bt[1-4]\b|\bterminal\b/i;
+function isMelbourneAirport(a){
+  const s = String(a||'').toLowerCase();
+  if(!s) return false;
+  if(MEL_AIRPORT_RE.test(s)) return true;
+  if(MEL_TERMINAL_RE.test(s)){
+    const rest = s.replace(MEL_TERMINAL_RE,' ').replace(/\s+/g,' ').trim().replace(/^[ ,;.()]+|[ ,;.()]+$/g,'');
+    if(!rest) return true;
+    if(STREET_RE.test(rest)) return false;
+    return !SUBURBS.has(normAddr(rest));
+  }
+  return false;
+}
+
 function melbourneToday(){
   const parts = new Intl.DateTimeFormat('en-CA',{timeZone:'Australia/Melbourne',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
   const g = t => (parts.find(p=>p.type===t) || {}).value;
@@ -1099,6 +1116,7 @@ function lockBookingForm(){
 }
 
 async function submitDirect(){
+  maybeAirportP2PSwitch();
   if(!isAirportType()){ submitInquiry(); return; }
   const zh = document.documentElement.getAttribute('data-lang') === 'zh';
   const b = buildBooking();
@@ -1575,6 +1593,7 @@ function buildTransferQuotePayload(){
   return p;
 }
 function onQuoteClick(){
+  maybeAirportP2PSwitch();
   if(isAirportType()){ quotePrice(); return; }
   transferQuotePrice();
 }
@@ -1675,7 +1694,7 @@ function renderAddressConfirm(t, zh){
   if(t.type === 'point_to_point'){
     (t.legs || []).forEach(function(lg){
       html += '<div style="margin-bottom:.5rem;color:rgba(255,255,255,.82);font-size:.86rem;line-height:1.5">' +
-        '<strong>' + htmlEscape(zh ? lg.label_zh : lg.label_en) + '</strong> · ' + lg.km + ' km<br>' +
+        '<strong>' + htmlEscape(zh ? lg.label_zh : lg.label_en) + '</strong>' + (lg.km ? ' · ' + lg.km + ' km' : '') + '<br>' +
         htmlEscape(lg.pickup) + ' → ' + htmlEscape(lg.dropoff) + '</div>';
     });
   } else {
@@ -1704,7 +1723,7 @@ function renderVehicleOptions(t, zh){
   let html = '<div style="background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:1rem 1rem .5rem">';
   html += '<p style="color:rgba(255,255,255,.55);font-size:.75rem;margin-bottom:.6rem">';
   if(t.type === 'point_to_point'){
-    html += (t.legs || []).map(function(lg){ return htmlEscape(lg.pickup + ' → ' + lg.dropoff) + ' (' + lg.km + ' km)'; }).join(' · ');
+    html += (t.legs || []).map(function(lg){ return htmlEscape(lg.pickup + ' → ' + lg.dropoff) + (lg.km ? ' (' + lg.km + ' km)' : ''); }).join(' · ');
   } else {
     html += htmlEscape(t.pickup) + (t.min_hours_applied ? ' · ' + (zh ? '最少 ' + t.hours + ' 小时' : 'min ' + t.hours + ' h') : '');
   }
@@ -1782,8 +1801,54 @@ function quoteSignature(){
           document.getElementById('w_lug').value, collectChildAges()].join('|');
 }
 function maybeAutoQuote(){
+  if(maybeAirportP2PSwitch()){ maybeAirportAutoQuote(); return; }
   if(isAirportType()){ maybeAirportAutoQuote(); }
   else if(transferQuoteFlagEnabled()){ maybeTransferAutoQuote(); }
+}
+// 点对点表单里恰好一头是墨尔本机场 → 自动切到接机/送机，把地址带过去，显示一句说明后直接出价。
+// 返回 true 表示已切换（调用方应接着走机场报价）。勾了回程 / 两头都是机场 → 保持 p2p（后端转人工）。
+function maybeAirportP2PSwitch(){
+  if(currentTripType() !== 'p2p') return false;
+  const rcb = document.getElementById('w_return');
+  if(rcb && rcb.checked) return false;
+  const addrEl = document.getElementById('w_address');
+  const dropEl = document.getElementById('w_dropoff');
+  const pickup = addrEl.value.trim();
+  const dropoff = dropEl.value.trim();
+  if(!pickup || !dropoff) return false;
+  const pickAir = isMelbourneAirport(pickup);
+  const dropAir = isMelbourneAirport(dropoff);
+  if(pickAir && dropAir) return false;
+  if(!pickAir && !dropAir) return false;
+  const zh = document.documentElement.getAttribute('data-lang') === 'zh';
+  const dirEl = document.getElementById('w_dir');
+  if(dropAir){
+    // 下车点是机场 → 送机：上车地址不变，机场作为目的地是隐式的
+    dirEl.value = 'Airport Drop-off';
+    dropEl.value = '';
+    delete dropEl.dataset.placeId;
+  } else {
+    // 上车点是机场 → 接机：送达地址搬到 w_address
+    addrEl.value = dropoff;
+    if(dropEl.dataset && dropEl.dataset.placeId){ addrEl.dataset.placeId = dropEl.dataset.placeId; }
+    else { delete addrEl.dataset.placeId; }
+    dropEl.value = '';
+    delete dropEl.dataset.placeId;
+    dirEl.value = 'Airport Pickup';
+  }
+  onDirChange();
+  invalidateQuote();
+  airportSwitchNote(zh, dropAir ? 'dropoff' : 'pickup');
+  return true;
+}
+function airportSwitchNote(zh, kind){
+  const box = document.getElementById('quoteBox');
+  if(!box) return;
+  box.style.display = 'block';
+  const msg = kind === 'pickup'
+    ? (zh ? '已识别到墨尔本机场，已自动切换为「接机」。请填写航班号。' : 'Detected Melbourne Airport — switched to Airport Pickup. Please enter your flight number.')
+    : (zh ? '已识别到墨尔本机场，已自动切换为「送机」。' : 'Detected Melbourne Airport — switched to Airport Drop-off.');
+  box.innerHTML = '<div style="background:rgba(212,168,67,.12);border:1px solid rgba(212,168,67,.35);border-radius:10px;padding:.8rem 1rem;text-align:center;color:#ffd27a;font-size:.85rem">' + msg + '</div>';
 }
 function maybeAirportAutoQuote(){
   if(!quoteFieldsReady()) return;
