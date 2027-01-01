@@ -863,7 +863,7 @@ function pickDay(){ return document.getElementById('w_day').offsetParent !== nul
 function pickMonth(){ return document.getElementById('w_month').offsetParent !== null ? document.getElementById('w_month') : document.getElementById('w_month_zh'); }
 function pickYear(){ return document.getElementById('w_year').offsetParent !== null ? document.getElementById('w_year') : document.getElementById('w_year_zh'); }
 
-const SUBURBS = new Set(["abbotsford", "albert park", "alphington", "altona", "altona north", "armadale", "ascot vale", "ashburton", "ashwood", "aspendale", "avalon airport", "avondale heights", "ballarat", "balwyn", "balwyn north", "bayswater", "bayswater north", "beaconsfield", "beaumaris", "belgrave", "bentleigh", "bentleigh east", "berwick", "black rock", "blackburn", "blackburn north", "blackburn south", "bonbeach", "boronia", "botanic ridge", "box hill", "box hill north", "box hill south", "brighton", "brighton east", "broadmeadows", "brunswick", "brunswick east", "brunswick west", "bulleen", "bundoora", "burwood", "burwood east", "camberwell", "canterbury", "carlton", "carlton north", "carnegie", "caroline springs", "carrum", "caulfield", "caulfield east", "caulfield north", "caulfield south", "cbd", "chadstone", "chelsea", "chelsea heights", "cheltenham", "chirnside park", "clayton", "clayton south", "clifton hill", "clyde", "clyde north", "coburg", "coburg north", "collingwood", "craigieburn", "cranbourne", "cranbourne east", "cranbourne north", "cranbourne south", "cranbourne west", "croydon", "croydon north", "croydon south", "dandenong", "dandenong north", "dandenong south", "deepdene", "deer park", "delahey", "diamond creek", "dingley village", "docklands", "doncaster", "doncaster east", "donvale", "doreen", "doveton", "dromana", "eaglemont", "east melbourne", "edithvale", "elsternwick", "eltham", "eltham north", "elwood", "emerald", "endeavour hills", "epping", "essendon", "essendon north", "essendon west", "eumemmerring", "fawkner", "ferntree gully", "ferny creek", "fitzroy", "fitzroy north", "flagstaff", "flemington", "flinders", "footscray", "forest hill", "fountain gate", "frankston", "frankston north", "frankston south", "gardenvale", "geelong", "geelong west", "gisborne", "gisborne south", "glen huntly", "glen iris", "glen waverley", "glenroy", "grantville", "greensborough", "greenvale", "hallam", "hampton", "hampton east", "hampton park", "hastings", "hawthorn", "hawthorn east", "heatherton", "heathmont", "heidelberg", "heidelberg west", "highett", "hillside", "hoppers crossing", "hughesdale", "huntingdale", "ivanhoe", "ivanhoe east", "keilor", "keilor downs", "keilor east", "kensington", "kew", "kew east", "keysborough", "kilmore", "kilsyth", "kingsbury", "knoxfield", "kooyong", "kurunjang", "lalor", "lancefield", "langwarrin", "laverton", "laverton north", "lilydale", "lorne", "lower plenty", "lynbrook", "lyndhurst", "lysterfield", "lysterfield south", "malvern", "malvern east", "mckinnon", "meadow heights", "melbourne cbd", "melton", "melton south", "melton west", "mentone", "mernda", "mill park", "mitcham", "mont albert", "montmorency", "montrose", "moorabbin", "mooroolbark", "mordialloc", "mornington", "mount dandenong", "mount evelyn", "mount martha", "mount waverley", "mt eliza", "mulgrave", "murrumbeena", "narre warren", "narre warren north", "narre warren south", "newport", "niddrie", "noble park", "noble park north", "north melbourne", "north richmond", "north warrandyte", "northcote", "notting hill", "nunawading", "oak park", "oaklands junction", "oakleigh", "oakleigh east", "oakleigh south", "ocean grove", "officer", "olinda", "ormond", "pakenham", "park orchards", "parkdale", "parkville", "pascoe vale", "patterson lakes", "point cook", "port melbourne", "portsea", "prahran", "preston", "princes hill", "ravenhall", "red hill", "research", "reservoir", "richmond", "ringwood", "ringwood east", "ringwood north", "rockbank", "rosanna", "rosebud", "rowville", "roxburgh park", "rye", "sandringham", "sassafras", "scoresby", "sorrento", "south melbourne", "south morang", "south yarra", "southbank", "springvale", "springvale south", "st albans", "st kilda", "st kilda east", "st kilda west", "sunbury", "sunshine", "sunshine north", "sunshine west", "surrey hills", "sydenham", "tarneit", "taylors hill", "taylors lakes", "tecoma", "templestowe", "templestowe lower", "the basin", "thomastown", "thornbury", "toorak", "tooronga", "torquay", "tremont", "truganina", "tullamarine", "tynong", "upper ferntree gully", "upwey", "vermont", "vermont south", "viewbank", "wantirna", "wantirna south", "warrandyte", "watsonia", "werribee", "werribee south", "west melbourne", "wheelers hill", "whittlesea", "williams landing", "williamstown", "williamstown north", "windsor", "wollert", "wonga park", "wyndham vale", "yallambie", "yarra glen", "yarra junction", "yarraville"]);
+const SUBURBS = new Set(["abbotsford", "albert park", "alfredton", "alphington", "altona", "altona north", "armadale", "ascot vale", "ashburton", "ashwood", "aspendale", "avalon airport", "avondale heights", "ballarat", "ballarat central", "balwyn", "balwyn north", "bayswater", "bayswater north", "beaconsfield", "beaumaris", "belgrave", "bentleigh", "bentleigh east", "berwick", "black rock", "blackburn", "blackburn north", "blackburn south", "bonbeach", "boronia", "botanic ridge", "box hill", "box hill north", "box hill south", "brighton", "brighton east", "broadmeadows", "brunswick", "brunswick east", "brunswick west", "bulleen", "bundoora", "burwood", "burwood east", "camberwell", "canterbury", "carlton", "carlton north", "carnegie", "caroline springs", "carrum", "caulfield", "caulfield east", "caulfield north", "caulfield south", "cbd", "chadstone", "chelsea", "chelsea heights", "cheltenham", "chirnside park", "clayton", "clayton south", "clifton hill", "clyde", "clyde north", "coburg", "coburg north", "collingwood", "craigieburn", "cranbourne", "cranbourne east", "cranbourne north", "cranbourne south", "cranbourne west", "croydon", "croydon north", "croydon south", "dandenong", "dandenong north", "dandenong south", "deepdene", "deer park", "delahey", "diamond creek", "dingley village", "docklands", "doncaster", "doncaster east", "donvale", "doreen", "doveton", "dromana", "eaglemont", "east melbourne", "edithvale", "elsternwick", "eltham", "eltham north", "elwood", "emerald", "endeavour hills", "epping", "essendon", "essendon north", "essendon west", "eumemmerring", "fawkner", "ferntree gully", "ferny creek", "fitzroy", "fitzroy north", "flagstaff", "flemington", "flinders", "footscray", "forest hill", "fountain gate", "frankston", "frankston north", "frankston south", "gardenvale", "geelong", "geelong west", "gisborne", "gisborne south", "glen huntly", "glen iris", "glen waverley", "glenroy", "grantville", "greensborough", "greenvale", "hallam", "hampton", "hampton east", "hampton park", "hastings", "hawthorn", "hawthorn east", "heatherton", "heathmont", "heidelberg", "heidelberg west", "highett", "hillside", "hoppers crossing", "hughesdale", "huntingdale", "ivanhoe", "ivanhoe east", "keilor", "keilor downs", "keilor east", "kensington", "kew", "kew east", "keysborough", "kilmore", "kilsyth", "kingsbury", "knoxfield", "kooyong", "kurunjang", "lalor", "lancefield", "langwarrin", "laverton", "laverton north", "lilydale", "lorne", "lower plenty", "lucas", "lynbrook", "lyndhurst", "lysterfield", "lysterfield south", "malvern", "malvern east", "mckinnon", "meadow heights", "melbourne cbd", "melton", "melton south", "melton west", "mentone", "mernda", "mill park", "mitcham", "mont albert", "montmorency", "montrose", "moorabbin", "mooroolbark", "mordialloc", "mornington", "mount dandenong", "mount evelyn", "mount martha", "mount waverley", "mt eliza", "mulgrave", "murrumbeena", "narre warren", "narre warren north", "narre warren south", "newington", "newport", "niddrie", "noble park", "noble park north", "north melbourne", "north richmond", "north warrandyte", "northcote", "notting hill", "nunawading", "oak park", "oaklands junction", "oakleigh", "oakleigh east", "oakleigh south", "ocean grove", "officer", "olinda", "ormond", "pakenham", "park orchards", "parkdale", "parkville", "pascoe vale", "patterson lakes", "point cook", "port melbourne", "portsea", "prahran", "preston", "princes hill", "ravenhall", "red hill", "research", "reservoir", "richmond", "ringwood", "ringwood east", "ringwood north", "rockbank", "rosanna", "rosebud", "rowville", "roxburgh park", "rye", "sandringham", "sassafras", "scoresby", "sorrento", "south melbourne", "south morang", "south yarra", "southbank", "springvale", "springvale south", "st albans", "st kilda", "st kilda east", "st kilda west", "sunbury", "sunshine", "sunshine north", "sunshine west", "surrey hills", "sydenham", "tarneit", "taylors hill", "taylors lakes", "tecoma", "templestowe", "templestowe lower", "the basin", "thomastown", "thornbury", "toorak", "tooronga", "torquay", "tremont", "truganina", "tullamarine", "tynong", "upper ferntree gully", "upwey", "vermont", "vermont south", "viewbank", "wantirna", "wantirna south", "warrandyte", "watsonia", "werribee", "werribee south", "west melbourne", "wheelers hill", "whittlesea", "williams landing", "williamstown", "williamstown north", "windsor", "wollert", "wonga park", "wyndham vale", "yallambie", "yarra glen", "yarra junction", "yarraville"]);
 const DIR_WORDS = new Set(['north','south','east','west','upper','lower','central','cbd']);
 function normAddr(s){
   return String(s||'').toLowerCase()
@@ -1565,6 +1565,11 @@ function buildTransferQuotePayload(){
     if(resolvedCandidate.pickup){ p.pickup_lat = resolvedCandidate.pickup.lat; p.pickup_lon = resolvedCandidate.pickup.lon; }
     if(resolvedCandidate.dropoff){ p.dropoff_lat = resolvedCandidate.dropoff.lat; p.dropoff_lon = resolvedCandidate.dropoff.lon; }
   }
+  // 自动补全选中的 place_id → 带进报价（后端按 place_id 精确解析，无歧义）
+  var _ae = document.getElementById('w_address');
+  var _de = document.getElementById('w_dropoff');
+  if(_ae && _ae.dataset && _ae.dataset.placeId){ p.pickup_place_id = _ae.dataset.placeId; }
+  if(_de && _de.dataset && _de.dataset.placeId){ p.dropoff_place_id = _de.dataset.placeId; }
   return p;
 }
 function onQuoteClick(){
@@ -2748,6 +2753,138 @@ if ('IntersectionObserver' in window) {
     observer.observe(s);
   });
 }
+</script>
+<script>
+// ===== 地址自动补全（Google Places Autocomplete (New)，限维州）=====
+// 默认关闭，只有 ?ac=1 才启用；补全挂了/未启用都不影响正常手打地址下单。
+// 所有地址框（机场接送 w_address / 点对点上下车 w_address+w_dropoff / 按小时 w_address+w_end_address）都生效。
+(function(){
+  var AC_ON = false;
+  try { AC_ON = new URLSearchParams(location.search).get('ac') === '1'; } catch(e){}
+  if(!AC_ON) return;
+
+  var AC_FIELDS = ['w_address', 'w_dropoff', 'w_end_address'];
+  var AC_MIN = 4;          // 至少 4 个字符才查
+  var AC_DEBOUNCE = 400;   // 停顿 400ms 才查
+  var sessionToken = '';
+  try { sessionToken = (window.crypto && window.crypto.randomUUID) ? window.crypto.randomUUID() : ''; } catch(e){ sessionToken = ''; }
+
+  var dropdowns = {};
+
+  function esc(s){
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+
+  function ddFor(input){
+    var key = input.id;
+    if(dropdowns[key]) return dropdowns[key];
+    var dd = document.createElement('div');
+    dd.className = 'ac-dropdown';
+    dd.setAttribute('role','listbox');
+    dd.style.cssText = 'display:none;position:absolute;z-index:1000;width:100%;max-height:300px;overflow:auto;background:#14203a;border:1px solid rgba(255,255,255,.2);border-radius:8px;margin-top:4px;box-shadow:0 8px 24px rgba(0,0,0,.45);text-align:left';
+    var parent = input.parentNode;
+    if(parent){
+      if(getComputedStyle(parent).position === 'static'){ parent.style.position = 'relative'; }
+      parent.appendChild(dd);
+    }
+    dropdowns[key] = dd;
+    return dd;
+  }
+
+  function closeAll(){
+    Object.keys(dropdowns).forEach(function(k){
+      var d = dropdowns[k];
+      d.style.display = 'none';
+      d.innerHTML = '';
+      d._items = null;
+      d._active = -1;
+    });
+  }
+
+  var timer = null;
+
+  function onInput(e){
+    var input = e.target;
+    var val = (input.value || '').trim();
+    delete input.dataset.placeId;   // 手动输入 → 清掉之前选中的 place_id
+    clearTimeout(timer);
+    var dd = ddFor(input);
+    if(val.length < AC_MIN){ closeAll(); return; }
+    timer = setTimeout(function(){ query(input, val, dd); }, AC_DEBOUNCE);
+  }
+
+  function query(input, val, dd){
+    fetch(WORKER_URL + '/autocomplete', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ input: val, session_token: sessionToken })
+    }).then(function(r){ return r.json(); })
+    .then(function(j){
+      var sugg = (j && j.suggestions) || [];
+      if(!sugg.length){ closeAll(); return; }
+      render(input, dd, sugg);
+    })
+    .catch(function(){ closeAll(); });   // 补全坏了/超时 → 静默，不影响下单
+  }
+
+  function render(input, dd, sugg){
+    var html = '';
+    sugg.forEach(function(s){
+      var main = s.main_text || s.description || '';
+      var sec = s.secondary_text || '';
+      if(!main && s.description){ main = s.description; sec = ''; }
+      html += '<div class="ac-item" style="padding:.55rem .7rem;cursor:pointer;color:#fff;font-size:.85rem;line-height:1.35">' +
+              '<strong>' + esc(main) + '</strong>' +
+              (sec ? '<div style="color:rgba(255,255,255,.55);font-size:.76rem">' + esc(sec) + '</div>' : '') +
+              '</div>';
+    });
+    html += '<div style="padding:.4rem .7rem;font-size:.68rem;color:rgba(255,255,255,.45);border-top:1px solid rgba(255,255,255,.1)">Powered by Google</div>';
+    dd.innerHTML = html;
+    dd._items = sugg;
+    dd._active = -1;
+    dd.style.display = 'block';
+    var items = dd.querySelectorAll('.ac-item');
+    items.forEach(function(item, i){
+      item.addEventListener('mousedown', function(ev){ ev.preventDefault(); select(input, dd, i); });
+    });
+  }
+
+  function select(input, dd, i){
+    var s = dd._items && dd._items[i];
+    if(!s) return;
+    input.value = s.description || s.main_text || '';
+    if(s.place_id){ input.dataset.placeId = s.place_id; }
+    closeAll();
+  }
+
+  function moveActive(dd, delta){
+    var items = dd.querySelectorAll('.ac-item');
+    if(!items.length) return;
+    dd._active += delta;
+    if(dd._active < 0) dd._active = items.length - 1;
+    if(dd._active >= items.length) dd._active = 0;
+    items.forEach(function(it, i){ it.style.background = (i === dd._active) ? 'rgba(212,168,67,.18)' : 'transparent'; });
+    var el = items[dd._active];
+    if(el && el.scrollIntoView) el.scrollIntoView({block:'nearest'});
+  }
+
+  AC_FIELDS.forEach(function(id){
+    var el = document.getElementById(id);
+    if(!el) return;
+    el.setAttribute('autocomplete','off');
+    el.addEventListener('input', onInput);
+    el.addEventListener('keydown', function(e){
+      var dd = ddFor(el);
+      if(dd.style.display !== 'block') return;
+      if(e.key === 'ArrowDown'){ e.preventDefault(); moveActive(dd, 1); }
+      else if(e.key === 'ArrowUp'){ e.preventDefault(); moveActive(dd, -1); }
+      else if(e.key === 'Enter'){ e.preventDefault(); if(dd._active >= 0){ select(el, dd, dd._active); } }
+      else if(e.key === 'Escape'){ closeAll(); }
+    });
+    el.addEventListener('blur', function(){ setTimeout(closeAll, 150); });
+  });
+})();
 </script>
 </body>
 </html>
