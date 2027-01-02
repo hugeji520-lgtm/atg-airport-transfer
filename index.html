@@ -902,7 +902,6 @@ function addrDetailed(a){
 }
 
 // ===== 机场侧地址 + 过去日期（与后端 order_check.py 一致）=====
-const AIRPORT_SIDE_RE = /airport|tullamarine|avalon|terminal|arrivals|departures|\bt[1-4]\b|\bmel\b/i;
 const STREET_RE = /\b(highway|esplanade|crescent|boulevard|gardens|heights|terrace|circuit|arcade|avenue|street|parade|court|place|drive|green|close|grove|mews|quay|road|walk|view|mall|rise|loop|track|row|way|tce|pde|hwy|fwy|cres|gdns|espl|grn|hts|mws|sq|cct|st|rd|ave|dr|ct|pl|ln|cl|bvd|gr)\b/i;
 
 function streetPart(a, dir){
@@ -919,31 +918,31 @@ function streetPart(a, dir){
   return segs[0];
 }
 
-function isAirportSide(a, dir){
-  const part = streetPart(a, dir);
-  if(!part) return false;
-  if(!AIRPORT_SIDE_RE.test(part)) return false;
-  const rest = String(part).replace(AIRPORT_SIDE_RE,' ').replace(/\s+/g,' ').trim().replace(/^[ ,;-]+|[ ,;-]+$/g,'');
-  if(!rest) return true;
-  if(STREET_RE.test(rest)) return false;
-  return !SUBURBS.has(normAddr(rest));
-}
+// ===== 墨尔本机场航站楼文字识别（与后端 order_check.py 一致）=====
+const AIRLINES_RE = /\b(?:qantas|virgin(?:\s+australia)?|jetstar|link\s+airways|rex|tigerair|tiger|bonza|regional\s+express)\b/i;
 
-// ===== 墨尔本机场（Tullamarine）本身识别（与后端 order_check.is_melbourne_airport 一致）=====
-// 只认机场本身，排除 Essendon/Avalon、以及 Tullamarine 街道住址（含街道词）。
-const MEL_AIRPORT_RE = /\bmelbourne\s+airport\b|\btullamarine\s+airport\b|\bmel\b/i;
-const MEL_TERMINAL_RE = /\bt[1-4]\b|\bterminal\b/i;
 function isMelbourneAirport(a){
   const s = String(a||'').toLowerCase();
   if(!s) return false;
-  if(MEL_AIRPORT_RE.test(s)) return true;
-  if(MEL_TERMINAL_RE.test(s)){
-    const rest = s.replace(MEL_TERMINAL_RE,' ').replace(/\s+/g,' ').trim().replace(/^[ ,;.()]+|[ ,;.()]+$/g,'');
-    if(!rest) return true;
-    if(STREET_RE.test(rest)) return false;
-    return !SUBURBS.has(normAddr(rest));
-  }
-  return false;
+  if(/\bmelbourne\s+airport\b/.test(s)) return true;
+  if(/\btullamarine\s+airport\b/.test(s)) return true;
+  if(/\bmel\b/.test(s)) return true;
+  // （航空公司 or terminal/T1-T4）且（Tullamarine or Melbourne Airport）
+  const hasAirlineOrTerminal = AIRLINES_RE.test(s) || /\bt[1-4]\b|\bterminal\b/.test(s);
+  const hasAirportCtx = /tullamarine|\bmelbourne\s+airport\b/.test(s);
+  return hasAirlineOrTerminal && hasAirportCtx;
+}
+
+function isAirportSide(a, dir){
+  const part = streetPart(a, dir);
+  if(!part) return false;
+  if(isMelbourneAirport(part)) return true;
+  // 其它机场（avalon 等）：含 airport/tullamarine/avalon 词，去掉后无街道词/区名
+  if(!/airport(?!\s+west\b)|tullamarine|avalon/i.test(part)) return false;
+  const rest = String(part).replace(/airport(?!\s+west\b)|tullamarine|avalon/gi,' ').replace(/\s+/g,' ').trim().replace(/^[ ,;-]+|[ ,;-]+$/g,'');
+  if(!rest) return true;
+  if(STREET_RE.test(rest)) return false;
+  return !SUBURBS.has(normAddr(rest));
 }
 
 function melbourneToday(){
@@ -1835,11 +1834,30 @@ function maybeAirportP2PSwitch(){
     dropEl.value = '';
     delete dropEl.dataset.placeId;
     dirEl.value = 'Airport Pickup';
+    autoFillFlightFromNotes();
   }
   onDirChange();
   invalidateQuote();
   airportSwitchNote(zh, dropAir ? 'dropoff' : 'pickup');
   return true;
+}
+function extractFlightFromNotes(notes){
+  const s = String(notes||'');
+  // flight 关键词后的航班号（2字母+1~4位数字，如 QF2088）
+  let m = s.match(/\bflight\b[^0-9]*?([A-Z]{2}\s?\d{1,4})\b/i);
+  if(m) return m[1].replace(/\s+/g,'').toUpperCase();
+  // 兜底：明显的航班号格式
+  m = s.match(/\b([A-Z]{2}\s?\d{1,4})\b/);
+  if(m) return m[1].replace(/\s+/g,'').toUpperCase();
+  return '';
+}
+function autoFillFlightFromNotes(){
+  const fl = document.getElementById('w_flight');
+  if(!fl || fl.value.trim()) return;   // 已有航班号不覆盖
+  const notes = document.getElementById('w_notes');
+  if(!notes) return;
+  const code = extractFlightFromNotes(notes.value);
+  if(code){ fl.value = code; }
 }
 function airportSwitchNote(zh, kind){
   const box = document.getElementById('quoteBox');
